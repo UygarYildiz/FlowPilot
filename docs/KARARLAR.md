@@ -216,3 +216,15 @@
 **Karar:** `FLOWPILOT_PANEL_DIR` doluysa `create_app()` derlenmiş paneli (`frontend/dist`) `/` altında sunar (`api/panel.py`, `mount_panel`); boşsa (varsayılan) hiçbir şey değişmez. Kendi işleyicisiyle (`Mount("/")`): `/api/*` ve `/health` önce gelir, bilinmeyen `/api/*` her yöntemde JSON 404 kalır; dosya varsa o dosya, yoksa uzantısız yollar `index.html` (SPA), `assets/` altı ve uzantılı eksik dosyalar 404. `assets/` (Vite'ın özetli adları) bir yıl `immutable`, `index.html` önbelleksiz. Dizin dışına çıkma (`..`, kodlanmış, ters eğik çizgi, NUL, Windows mutlak yolu) 404. Ayar dolu ama `index.html` yoksa uygulama açılırken durur.
 **Seçenekler:** Starlette `StaticFiles(html=True)`: SPA yollarında (`/giris`, `/eposta/<id>`) 404 verir ve dosya türüne göre önbellek ayırmaz; ayrı statik site + CORS: iki hizmet ve çerez ayarı. İkisi de reddedildi.
 **Sonuçlar:** Kodu Neon yazdı (yeni çalışma biçimi: Neon geliştirir, Claude denetler). Claude'un denetimi bir hata buldu: eksik dosyada 200 HTML dönüyordu (yeni sürümden sonra açık kalmış eski sekme JS yerine HTML alıp bozulurdu); Neon düzeltti. Son parçasında nokta olan bir SPA yolu açılırsa 404 alır; bugünkü yolların hiçbiri öyle değil.
+
+## ADR-024: Posta kutuları panelden bağlanır (IMAP + uygulama şifresi, şifreli saklama)
+**Tarih:** 2026-11-26 · **Durum:** Kabul edildi (3 adım; 1. adım yapıldı)
+**Bağlam:** Kullanıcı panelden posta kutusu bağlamayı kapsama aldı (önceden v1 "Sonrası"). Proje açık kaynak/portfolyo: isteyen kendi sunucusuna kurup ayar dosyasıyla uğraşmadan, esnek ve kolayca yapılandırabilmeli. Bugün tek kutu `.env`'den okunuyor.
+**Karar:**
+- Kurulum başına tek şirket (çok kiracılık yok), **birden çok kutu** (`mailbox` tablosu, göç `e1f2a3b4c5d6`; `host+username+folder` tekil). Yönetici ekler, düzenler, sınar, siler; `.env` kutusu listede salt-okunur görünür ve çalışmaya devam eder.
+- Bağlantı IMAP + uygulama şifresi (OAuth yok: Google uygulama kaydı ve incelemesi ister, yalnızca Gmail'le çalışır). Hazır sağlayıcılar: Gmail, Yandex, iCloud, Diğer.
+- Şifre Fernet ile şifreli saklanır (`core/crypto.py`); anahtar `FLOWPILOT_ENCRYPTION_KEY`, yoksa `secret_key`'den HKDF-SHA256 (geliştirme dışında açılışta uyarı). Anahtar değişirse çökmez: "şifre okunamadı, yeniden girin". Şifre hiçbir yanıtta, logda, denetim olayında yer almaz.
+- Kayıtlı şifre yalnızca kayıtlı sunucu/port/kullanıcıyla kullanılır: sınamada ya da PATCH'te bunlar değişirse yeni şifre zorunlu (denetimde bulunan sızdırma yolu).
+- `/api/mailboxes*` yalnızca yönetici; demo modunda 404 (herkese açık demoda keyfî sunucuya bağlanma ve şifre saklama yok). `mailbox` demo anlık görüntüsünden dışlanır. Denetim olayları `mailbox.created|updated|deleted|tested`.
+- Adımlar: (1) arka uç ✅, (2) panel ekranı, (3) işleyici bütün etkin kutuları izler, durum alanlarını (`last_checked_at`, `last_success_at`, `last_error`) yazar.
+**Sonuçlar:** Kodu Neon yazdı, Claude denetledi. Bedeli: sunucuda şifreli de olsa üçüncü taraf posta şifresi tutuluyor; anahtarın güvenliği kurulumu yapana kalır (README'de anlatılacak).

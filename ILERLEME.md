@@ -214,6 +214,11 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
   sistemin internette **tek bir adresten** açılması (bugün iki ayrı program). Neon yazdı; denetimde bir sorun buldum
   (yeni sürüm yayınlanınca açık kalmış eski sekmeler bozuk görünecekti), Neon düzeltti. Tek adreste açıp giriş yaptım,
   gelen kutusu ve e-posta sayfaları çalıştı. Böylece internete koymanın önündeki teknik engel kalktı.
+- **26 Kasım — panelden posta kutusu bağlama (sürüyor):** senin kararınla sistemi kuran herkes, ayar dosyasıyla
+  uğraşmadan panelden bir ya da birkaç posta kutusu (ör. satinalma@, finans@) bağlayabilecek: sağlayıcıyı seçer (Gmail,
+  Yandex, iCloud ya da diğer), adresi ve uygulama şifresini yazar, "Sına" der. Şifre veritabanında şifrelenmiş saklanıyor
+  ve hiçbir ekranda görünmüyor. Üç adımın ilki (arka taraf) yazıldı; denetimde bir güvenlik açığı buldum (sunucu adresi
+  değiştirilerek kayıtlı şifre başka bir sunucuya gönderilebiliyordu), Neon düzeltti, ben doğruladım. Şimdi ekran kısmı yapılıyor.
 
 ## Sırada ne var?
 1. **Ertelendi (senin kararın):** işleyici yalnızca ayrı bir Gmail etiketini ("FlowPilot") izlesin mi?

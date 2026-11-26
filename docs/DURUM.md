@@ -71,13 +71,20 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
 4. **Yapıldı: paneli FastAPI'den sunma (ADR-023).** `FLOWPILOT_PANEL_DIR`, `api/panel.py`. Neon yazdı; Claude
    denetledi: 179 test, ruff, pyright, lint-imports temiz; eksik dosya 404 düzeltmesi doğrulandı; `.claude/launch.json`
    `app` (8010, `../frontend/dist`) ile tarayıcıda giriş → gelen kutusu → `/eposta/<id>` doğrudan açılış çalıştı.
-   **Sıradaki:** README/GIF, CHANGELOG `v1.0.0`, yayın (Render: web + worker), panelde posta kutusu durumu?
+5. **Sürüyor: panelden posta kutusu bağlama (kullanıcı kapsama aldı).** Karar: açık kaynak, kurulum başına tek şirket,
+   birden çok kutu, yönetici ekler/sınar; IMAP + uygulama şifresi (OAuth yok); şifre Fernet ile şifreli
+   (`FLOWPILOT_ENCRYPTION_KEY`, yoksa `secret_key`'den HKDF); `.env` kutusu salt-okunur geriye uyumlu; demo modunda kapalı.
+   3 adım: (1) arka uç — Neon yazdı (`mailbox` tablosu, göç `e1f2a3b4c5d6` dev DB'ye uygulandı, `core/crypto.py`,
+   `core/mailboxes.py`, `/api/mailboxes*`); denetim: 185 test temiz, 🔧 kayıtlı şifre `host` değiştirilerek başka
+   sunucuya gönderilebiliyordu → Neon düzeltti, doğrulandı, commit (ADR-024). (2) panel ekranı — Neon'da. (3) işleyici bütün etkin kutuları izler + durum
+   alanları; klasör adı tırnaklama/UTF-7. README/GIF, CHANGELOG `v1.0.0`, yayın bundan sonra (kullanıcı: README sonra).
+   Kullanıcının işleyicisi 12:48'den beri eski kodla çalışıyor (`flowpilot.exe` kilidi → `uv run --no-sync`); 3. adım
+   sonrası yeniden başlatılmalı.
 5. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
 
 ## Açık sorular
 - Canlı demonun barındırılacağı yer: ADR-009 Render diyor; kullanıcı yayını gerçek posta denemesinden sonraya bıraktı.
-- Panelden posta kutusu bağlama (kullanıcının "insanlar mailini bağlayınca" fikri): v1 tek şirket/tek kutu, `.env`'den.
-  Panelden bağlama şifre saklama ve çok kiracılık ister (v1 kapsam dışı) → `YOL_HARITASI` "Sonrası".
+- Çok kiracılık (her şirket kendi hesabı) ve "Google ile bağla" (OAuth) v1 dışında kalır.
 - Panel dili Türkçe yapıldı (ADR-012); kullanıcı İngilizce isterse `frontend/src/lib/text.ts` + sayfalar çevrilir.
 - Değerlendirme setine kullanıcının da (Claude dışında) birkaç gerçekçi e-posta eklemesi ölçümü daha güvenilir yapar.
 

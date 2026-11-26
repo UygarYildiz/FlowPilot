@@ -6,9 +6,11 @@ e-postalarını getirir; daha önce kaydedilenleri giriş servisinin tekrar önl
 
 import contextlib
 import imaplib
+import re
 import select
 import time
 from collections.abc import Callable, Generator, Iterator
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from email.parser import BytesHeaderParser
 from typing import Any
@@ -26,6 +28,99 @@ def imap_date(value: datetime) -> str:
 
 class ImapError(Exception):
     pass
+
+
+def cursor_key(host: str, username: str, folder: str) -> str:
+    """`mailbox_cursor` tablosu için kanonik anahtar (`kullanici@sunucu/klasor`)."""
+    return f"{username.strip()}@{host.strip().lower()}/{folder.strip() or 'INBOX'}"
+
+
+@dataclass(frozen=True)
+class ImapTestResult:
+    ok: bool
+    message_count: int | None = None
+    folders: list[str] | None = None
+    error: str | None = None
+
+
+_LIST_FOLDER_RE = re.compile(r'^\([^)]*\)\s+(?:"[^"]*"|NIL)\s+(.+)$')
+
+
+def _parse_folder_name(raw_line: bytes | str) -> str | None:
+    line = (
+        raw_line.decode("utf-8", errors="replace") if isinstance(raw_line, bytes) else str(raw_line)
+    )
+    match = _LIST_FOLDER_RE.match(line.strip())
+    if not match:
+        return None
+    name = match.group(1).strip()
+    if len(name) >= 2 and name.startswith('"') and name.endswith('"'):
+        name = name[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+    return name or None
+
+
+def test_connection(
+    *,
+    host: str,
+    port: int = 993,
+    username: str,
+    password: str,
+    folder: str = "INBOX",
+    timeout: float = 10.0,
+    connect: Callable[[str, int], Any] | None = None,
+) -> ImapTestResult:
+    """IMAP bağlantısını, girişi ve klasör seçimini salt-okunur sınar (ADR-024 adayı)."""
+    connect_fn = connect or (lambda h, p: imaplib.IMAP4_SSL(h, p, timeout=timeout))
+    stage = "connect"
+    conn: Any = None
+    folders: list[str] | None = None
+    try:
+        conn = connect_fn(host, port)
+        stage = "login"
+        ImapSource._check(conn.login(username, password), "LOGIN")
+        stage = "list"
+        list_fn = getattr(conn, "list", None)
+        if callable(list_fn):
+            with contextlib.suppress(Exception):
+                list_res: Any = list_fn()
+                if isinstance(list_res, tuple) and len(list_res) == 2:
+                    status, raw_list = list_res
+                    if status == "OK" and isinstance(raw_list, list):
+                        parsed = [f for item in raw_list if (f := _parse_folder_name(item))]
+                        if parsed:
+                            folders = parsed
+        stage = "select"
+        data = ImapSource._check(conn.select(folder, readonly=True), "SELECT")
+        message_count: int | None = None
+        if data and data[0]:
+            raw_count = (
+                data[0].decode("ascii", errors="ignore")
+                if isinstance(data[0], bytes)
+                else str(data[0])
+            )
+            if raw_count.strip().isdigit():
+                message_count = int(raw_count.strip())
+        return ImapTestResult(ok=True, message_count=message_count, folders=folders)
+    except TimeoutError:
+        return ImapTestResult(
+            ok=False, error=f"Sunucuya bağlanırken zaman aşımı ({int(timeout)} sn)."
+        )
+    except OSError:
+        return ImapTestResult(
+            ok=False, error="Sunucuya ulaşılamadı. Sunucu adresi ve portu kontrol edin."
+        )
+    except (ImapError, imaplib.IMAP4.error) as exc:
+        if stage == "login":
+            return ImapTestResult(ok=False, error="Kullanıcı adı veya uygulama şifresi hatalı.")
+        if stage == "select":
+            return ImapTestResult(
+                ok=False, folders=folders, error=f"'{folder}' klasörü bulunamadı veya seçilemedi."
+            )
+        return ImapTestResult(ok=False, error=f"IMAP hatası: {exc}")
+    finally:
+        if conn is not None:
+            with contextlib.suppress(Exception):
+                conn.logout()
 
 
 class ImapSource:

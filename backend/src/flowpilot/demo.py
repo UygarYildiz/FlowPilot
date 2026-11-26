@@ -26,7 +26,7 @@ from flowpilot.core.users import ensure_demo_users
 SNAPSHOT_VERSION = 1
 # Anlık görüntüye girmeyenler: göç sürümü, kullanıcılar (hesaplar ve oturumlar sıfırlamada
 # kalır), işleyicinin posta kutusu konumu.
-EXCLUDED_TABLES = frozenset({"alembic_version", "app_user", "mailbox_cursor"})
+EXCLUDED_TABLES = frozenset({"alembic_version", "app_user", "mailbox_cursor", "mailbox"})
 # Eşzamanlı iki sıfırlama birbirini beklesin (işlem sonuna kadar tutulan danışma kilidi).
 RESET_LOCK_KEY = 0x464C5044  # "FLPD"
 

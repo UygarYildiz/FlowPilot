@@ -18,6 +18,7 @@ dependencies = [
     "itsdangerous>=2.2.0",
     "python-multipart>=0.0.34",
     "httpx2>=2.16.2",
+    "cryptography>=42.0",
 ]
 
 [project.scripts]

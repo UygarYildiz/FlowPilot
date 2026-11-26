@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -199,3 +199,73 @@ class AuditItem(BaseModel):
 class AuditOut(BaseModel):
     items: list[AuditItem]
     total: int
+
+
+# ---------- Posta kutuları ----------
+
+
+class MailboxPresetOut(BaseModel):
+    key: str
+    label: str
+    host: str
+    port: int
+    folder: str
+    help_url: str | None = None
+    note: str
+
+
+class MailboxOut(BaseModel):
+    id: UUID | None = None
+    source: Literal["db", "env"]
+    name: str
+    host: str
+    port: int
+    username: str
+    folder: str
+    enabled: bool
+    has_password: bool
+    last_checked_at: datetime | None = None
+    last_success_at: datetime | None = None
+    last_error: str | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+class MailboxListOut(BaseModel):
+    items: list[MailboxOut]
+
+
+class MailboxCreateIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    host: str = Field(min_length=1, max_length=255)
+    port: int = Field(default=993, ge=1, le=65535)
+    username: str = Field(min_length=1, max_length=320)
+    password: str = Field(min_length=1)
+    folder: str = Field(default="INBOX", max_length=255)
+    enabled: bool = True
+
+
+class MailboxUpdateIn(BaseModel):
+    name: str | None = Field(default=None, max_length=200)
+    host: str | None = Field(default=None, max_length=255)
+    port: int | None = Field(default=None, ge=1, le=65535)
+    username: str | None = Field(default=None, max_length=320)
+    password: str | None = None
+    folder: str | None = Field(default=None, max_length=255)
+    enabled: bool | None = None
+
+
+class MailboxTestIn(BaseModel):
+    id: UUID | None = None
+    host: str = Field(min_length=1, max_length=255)
+    port: int = Field(default=993, ge=1, le=65535)
+    username: str = Field(min_length=1, max_length=320)
+    password: str = ""
+    folder: str = Field(default="INBOX", max_length=255)
+
+
+class MailboxTestOut(BaseModel):
+    ok: bool
+    message_count: int | None = None
+    folders: list[str] | None = None
+    error: str | None = None

@@ -1,0 +1,210 @@
+"""Posta kutusu API uçları (yalnızca yönetici; demo modunda 404)."""
+
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException, status
+
+from flowpilot.api.deps import Db, ImapTester, MailboxAdmin
+from flowpilot.api.schemas import (
+    MailboxCreateIn,
+    MailboxListOut,
+    MailboxOut,
+    MailboxPresetOut,
+    MailboxTestIn,
+    MailboxTestOut,
+    MailboxUpdateIn,
+)
+from flowpilot.config import get_settings
+from flowpilot.core.mailboxes import (
+    MAILBOX_PRESETS,
+    MailboxDuplicateError,
+    MailboxNotFoundError,
+    MailboxValidationError,
+    create_mailbox,
+    delete_mailbox,
+    list_mailboxes,
+    test_mailbox_params,
+    test_saved_mailbox,
+    update_mailbox,
+)
+from flowpilot.core.models import Mailbox
+
+mailboxes_router = APIRouter(prefix="/mailboxes", tags=["mailboxes"])
+
+
+def _to_out(mb: Mailbox) -> MailboxOut:
+    return MailboxOut(
+        id=mb.id,
+        source="db",
+        name=mb.name,
+        host=mb.host,
+        port=mb.port,
+        username=mb.username,
+        folder=mb.folder,
+        enabled=mb.enabled,
+        has_password=bool(mb.password_encrypted),
+        last_checked_at=mb.last_checked_at,
+        last_success_at=mb.last_success_at,
+        last_error=mb.last_error,
+        created_at=mb.created_at,
+        updated_at=mb.updated_at,
+    )
+
+
+def _env_mailbox_out() -> MailboxOut | None:
+    settings = get_settings()
+    if not (settings.imap_host.strip() and settings.imap_user.strip()):
+        return None
+    return MailboxOut(
+        id=None,
+        source="env",
+        name=f"{settings.imap_user.strip()} (.env)",
+        host=settings.imap_host.strip().lower(),
+        port=settings.imap_port,
+        username=settings.imap_user.strip(),
+        folder=settings.imap_folder.strip() or "INBOX",
+        enabled=True,
+        has_password=bool(settings.imap_password),
+    )
+
+
+@mailboxes_router.get("/presets")
+def mailbox_presets(_user: MailboxAdmin) -> list[MailboxPresetOut]:
+    return [
+        MailboxPresetOut(
+            key=p.key,
+            label=p.label,
+            host=p.host,
+            port=p.port,
+            folder=p.folder,
+            help_url=p.help_url,
+            note=p.note,
+        )
+        for p in MAILBOX_PRESETS
+    ]
+
+
+@mailboxes_router.get("")
+def get_mailboxes(_user: MailboxAdmin, db: Db) -> MailboxListOut:
+    items: list[MailboxOut] = []
+    env_item = _env_mailbox_out()
+    if env_item is not None:
+        items.append(env_item)
+    items.extend(_to_out(mb) for mb in list_mailboxes(db))
+    return MailboxListOut(items=items)
+
+
+@mailboxes_router.post("", status_code=status.HTTP_201_CREATED)
+def post_mailbox(body: MailboxCreateIn, user: MailboxAdmin, db: Db) -> MailboxOut:
+    settings = get_settings()
+    try:
+        mb = create_mailbox(
+            db,
+            name=body.name,
+            host=body.host,
+            port=body.port,
+            username=body.username,
+            password=body.password,
+            folder=body.folder,
+            enabled=body.enabled,
+            encryption_key=settings.encryption_key,
+            secret_key=settings.secret_key,
+            actor=f"user:{user.email}",
+        )
+    except MailboxDuplicateError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except MailboxValidationError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return _to_out(mb)
+
+
+@mailboxes_router.post("/test")
+def test_mailbox_form(
+    body: MailboxTestIn, user: MailboxAdmin, db: Db, tester: ImapTester
+) -> MailboxTestOut:
+    settings = get_settings()
+    try:
+        result = test_mailbox_params(
+            db,
+            mailbox_id=body.id,
+            host=body.host,
+            port=body.port,
+            username=body.username,
+            password=body.password,
+            folder=body.folder,
+            encryption_key=settings.encryption_key,
+            secret_key=settings.secret_key,
+            actor=f"user:{user.email}",
+            tester=tester,
+        )
+    except MailboxNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except MailboxValidationError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return MailboxTestOut(
+        ok=result.ok,
+        message_count=result.message_count,
+        folders=result.folders,
+        error=result.error,
+    )
+
+
+@mailboxes_router.patch("/{mailbox_id}")
+def patch_mailbox(
+    mailbox_id: UUID, body: MailboxUpdateIn, user: MailboxAdmin, db: Db
+) -> MailboxOut:
+    settings = get_settings()
+    try:
+        mb = update_mailbox(
+            db,
+            mailbox_id,
+            name=body.name,
+            host=body.host,
+            port=body.port,
+            username=body.username,
+            password=body.password,
+            folder=body.folder,
+            enabled=body.enabled,
+            encryption_key=settings.encryption_key,
+            secret_key=settings.secret_key,
+            actor=f"user:{user.email}",
+        )
+    except MailboxNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except MailboxDuplicateError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except MailboxValidationError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return _to_out(mb)
+
+
+@mailboxes_router.delete("/{mailbox_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_mailbox(mailbox_id: UUID, user: MailboxAdmin, db: Db) -> None:
+    try:
+        delete_mailbox(db, mailbox_id, actor=f"user:{user.email}")
+    except MailboxNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+
+
+@mailboxes_router.post("/{mailbox_id}/test")
+def test_mailbox_by_id(
+    mailbox_id: UUID, user: MailboxAdmin, db: Db, tester: ImapTester
+) -> MailboxTestOut:
+    settings = get_settings()
+    try:
+        result = test_saved_mailbox(
+            db,
+            mailbox_id,
+            encryption_key=settings.encryption_key,
+            secret_key=settings.secret_key,
+            actor=f"user:{user.email}",
+            tester=tester,
+        )
+    except MailboxNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    return MailboxTestOut(
+        ok=result.ok,
+        message_count=result.message_count,
+        folders=result.folders,
+        error=result.error,
+    )

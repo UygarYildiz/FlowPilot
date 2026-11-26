@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from flowpilot.bootstrap import get_registry
 from flowpilot.config import get_settings
 from flowpilot.core.db import get_engine
+from flowpilot.core.ingestion.sources.imap import test_connection
+from flowpilot.core.mailboxes import ImapTesterFn
 from flowpilot.core.models import User, UserRole
 from flowpilot.core.registry import DepartmentRegistry
 from flowpilot.core.storage import AttachmentStorage, LocalStorage
@@ -58,3 +60,21 @@ def admin_user(user: CurrentUser) -> User:
 
 
 AdminUser = Annotated[User, Depends(admin_user)]
+
+
+def mailbox_admin(user: CurrentUser) -> User:
+    if get_settings().demo_mode:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Bulunamadı.")
+    if user.role is not UserRole.ADMIN:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Bu işlem için yönetici yetkisi gerekiyor.")
+    return user
+
+
+MailboxAdmin = Annotated[User, Depends(mailbox_admin)]
+
+
+def get_imap_tester() -> ImapTesterFn:
+    return test_connection
+
+
+ImapTester = Annotated[ImapTesterFn, Depends(get_imap_tester)]

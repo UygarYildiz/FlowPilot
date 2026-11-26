@@ -15,6 +15,7 @@ from flowpilot.api.deps import (
     Registry,
     Storage,
 )
+from flowpilot.api.mailboxes import mailboxes_router
 from flowpilot.api.schemas import (
     AgentRunOut,
     AttachmentOut,
@@ -63,6 +64,7 @@ from flowpilot.core.workflow import (
 )
 
 router = APIRouter(prefix="/api")
+router.include_router(mailboxes_router)
 
 TEXT_PREVIEW_CHARS = 6000
 SNIPPET_CHARS = 140

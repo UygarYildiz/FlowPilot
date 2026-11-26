@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     cloudflare_api_token: str = Field(default="", validation_alias="CLOUDFLARE_API_TOKEN")
     # Oturum çerezini imzalar. Canlıda mutlaka değiştirilir.
     secret_key: str = "dev-secret-change-me"
+    # Posta kutusu şifrelerini şifreler (Fernet / HKDF). Boşsa `secret_key`'den türetilir.
+    encryption_key: str = ""
     # Demo kullanıcılarının şifresi (`flowpilot users demo`). Yalnızca kurgusal demo içindir.
     demo_password: str = "flowpilot-demo"
     # Canlı demo (ADR-022): açıkken panelde "demo verisini sıfırla" ve `POST /api/demo/reset` var.
