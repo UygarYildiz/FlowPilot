@@ -149,8 +149,7 @@ def _require_imap(settings: Settings, parser: argparse.ArgumentParser) -> None:
 def _worker(args: argparse.Namespace, settings: Settings, parser: argparse.ArgumentParser) -> int:
     import logging
 
-    from flowpilot.core.ingestion.sources.imap import ImapMailbox
-    from flowpilot.worker import cursor_store, known_message_ids, run_worker
+    from flowpilot.worker import EnvMailboxConfig, load_mailbox_specs, run_multi_worker
 
     if settings.demo_mode:
         # ADR-022: demo verisi sıfırlanırken gerçek posta işlemek yarış ve veri karışması demek.
@@ -164,45 +163,47 @@ def _worker(args: argparse.Namespace, settings: Settings, parser: argparse.Argum
     )
     for noisy in ("httpx", "httpcore", "google_genai"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
-    _require_imap(settings, parser)
-    key = f"{settings.imap_user}@{settings.imap_host}/{settings.imap_folder}"
-    load_cursor, save_cursor = cursor_store(session_scope, key)
-    mailbox = ImapMailbox(
-        host=settings.imap_host,
-        port=settings.imap_port,
-        user=settings.imap_user,
-        password=settings.imap_password,
-        folder=settings.imap_folder,
-        since_days=args.since_days,
-        is_known=known_message_ids(session_scope),
-        # --since-days: kayıtlı konumu yok say, geçmişi tara (kayıtlılar başlıkla atlanır).
-        load_cursor=None if args.since_days else load_cursor,
-        save_cursor=save_cursor,
+
+    env_mailbox = (
+        EnvMailboxConfig(
+            host=settings.imap_host,
+            port=settings.imap_port,
+            username=settings.imap_user,
+            password=settings.imap_password,
+            folder=settings.imap_folder,
+        )
+        if (settings.imap_host and settings.imap_user and settings.imap_password)
+        else None
     )
     registry = get_registry()
     classifier = build_classifier(settings, registry)
     scope = f"son {args.since_days} gün" if args.since_days else "yalnızca bundan sonra gelenler"
     logging.getLogger("flowpilot.worker").info(
-        "İşleyici başladı · %s/%s · %s · model %s (durdurmak için Ctrl+C)",
-        settings.imap_host,
-        settings.imap_folder,
+        "İşleyici başladı · %s · model %s (durdurmak için Ctrl+C)",
         scope,
         classifier.model_name,
     )
     try:
-        run_worker(
-            mailbox,
+        run_multi_worker(
+            load_specs=lambda: load_mailbox_specs(
+                session_scope,
+                env_mailbox=env_mailbox,
+                encryption_key=settings.encryption_key,
+                secret_key=settings.secret_key,
+            ),
             session_scope=session_scope,
             storage=LocalStorage(settings.storage_dir),
             classifier=classifier,
             registry=registry,
+            since_days=args.since_days,
             idle_seconds=settings.imap_idle_seconds,
             poll_seconds=settings.imap_poll_seconds,
             retry_seconds=settings.worker_retry_seconds,
+            reload_seconds=settings.worker_reload_seconds,
+            imap_timeout_seconds=settings.imap_timeout_seconds,
             max_deferrals=settings.classify_max_deferrals,
         )
     except KeyboardInterrupt:
-        mailbox.close()
         print("İşleyici durduruldu.")
     return 0
 

@@ -71,17 +71,17 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
 4. **Yapıldı: paneli FastAPI'den sunma (ADR-023).** `FLOWPILOT_PANEL_DIR`, `api/panel.py`. Neon yazdı; Claude
    denetledi: 179 test, ruff, pyright, lint-imports temiz; eksik dosya 404 düzeltmesi doğrulandı; `.claude/launch.json`
    `app` (8010, `../frontend/dist`) ile tarayıcıda giriş → gelen kutusu → `/eposta/<id>` doğrudan açılış çalıştı.
-5. **Sürüyor: panelden posta kutusu bağlama (kullanıcı kapsama aldı).** Karar: açık kaynak, kurulum başına tek şirket,
-   birden çok kutu, yönetici ekler/sınar; IMAP + uygulama şifresi (OAuth yok); şifre Fernet ile şifreli
-   (`FLOWPILOT_ENCRYPTION_KEY`, yoksa `secret_key`'den HKDF); `.env` kutusu salt-okunur geriye uyumlu; demo modunda kapalı.
-   3 adım: (1) arka uç — Neon yazdı (`mailbox` tablosu, göç `e1f2a3b4c5d6` dev DB'ye uygulandı, `core/crypto.py`,
-   `core/mailboxes.py`, `/api/mailboxes*`); denetim: 185 test temiz, 🔧 kayıtlı şifre `host` değiştirilerek başka
-   sunucuya gönderilebiliyordu → Neon düzeltti, doğrulandı, commit (ADR-024). (2) panel ekranı (`/ayarlar/posta-kutulari`) — Neon yazdı,
-   Claude tarayıcıda denedi (sağlayıcı seçimi, `imap.invalid` sınama hatası, ekle/sil, şifre denetim kaydında yok), commit. (3) işleyici bütün etkin kutuları izler + durum
-   alanları; klasör adı tırnaklama/UTF-7. README/GIF, CHANGELOG `v1.0.0`, yayın bundan sonra (kullanıcı: README sonra).
-   Kullanıcının işleyicisi 12:48'den beri eski kodla çalışıyor (`flowpilot.exe` kilidi → `uv run --no-sync`); 3. adım
-   sonrası yeniden başlatılmalı.
-5. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
+5. **Yapıldı: panelden posta kutusu bağlama (ADR-024, kullanıcı kapsama aldı).** Açık kaynak, kurulum başına tek şirket,
+   birden çok kutu; IMAP + uygulama şifresi (Fernet ile şifreli); `.env` kutusu salt-okunur geriye uyumlu; demo modunda kapalı.
+   (1) arka uç `/api/mailboxes*` (göç `e1f2a3b4c5d6`), (2) panel `/ayarlar/posta-kutulari`, (3) `flowpilot worker` →
+   `run_multi_worker`: tek döngü, etkin DB kutuları + `.env`, 30 sn'de yapılandırmayı yeniden okur, kutu başına geri çekilme,
+   `last_checked_at/last_success_at/last_error`, `Email.source` = `imap` / `imap:<12 hex>`, UTF-7 klasör, IMAP komut süre
+   sınırı 30 sn (`imap_timeout_seconds`). Hepsini Neon yazdı; Claude denetledi (sızdırma yolu, takılan test, süre sınırı
+   bulguları), 192 test; yanıtsız sunucuya karşı gerçek soketle 2 sn'de zaman aşımı doğrulandı.
+   **Açık:** kullanıcının işleyicisi 12:48'den beri eski kodla çalışıyor (yeniden başlatılmalı; kullanıcı onayı). Panelden
+   gerçek bir kutu ekleyip uçtan uca deneme yapılmadı (şifreyi kullanıcı girer). Birden çok kutuda IDLE yok, 30 sn yoklama.
+6. Sonra: README/GIF (kullanıcı: sonra), CHANGELOG `v1.0.0`, yayın (Render: web + worker).
+7. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
 
 ## Açık sorular
 - Canlı demonun barındırılacağı yer: ADR-009 Render diyor; kullanıcı yayını gerçek posta denemesinden sonraya bıraktı.

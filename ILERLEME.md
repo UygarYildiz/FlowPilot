@@ -214,20 +214,13 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
   sistemin internette **tek bir adresten** açılması (bugün iki ayrı program). Neon yazdı; denetimde bir sorun buldum
   (yeni sürüm yayınlanınca açık kalmış eski sekmeler bozuk görünecekti), Neon düzeltti. Tek adreste açıp giriş yaptım,
   gelen kutusu ve e-posta sayfaları çalıştı. Böylece internete koymanın önündeki teknik engel kalktı.
-- **26 Kasım — panelden posta kutusu bağlama (sürüyor):** senin kararınla sistemi kuran herkes, ayar dosyasıyla
-  uğraşmadan panelden bir ya da birkaç posta kutusu (ör. satinalma@, finans@) bağlayabilecek: sağlayıcıyı seçer (Gmail,
-  Yandex, iCloud ya da diğer), adresi ve uygulama şifresini yazar, "Sına" der. Şifre veritabanında şifrelenmiş saklanıyor
-  ve hiçbir ekranda görünmüyor. Üç adımın ilki (arka taraf) yazıldı; denetimde bir güvenlik açığı buldum (sunucu adresi
-  değiştirilerek kayıtlı şifre başka bir sunucuya gönderilebiliyordu), Neon düzeltti, ben doğruladım. Ekran da hazır: sol menüde "Posta kutuları";
-  denedim, sağlayıcı seçince ayarlar kendiliğinden doluyor, "Bağlantıyı sına" yanlış sunucuda anlaşılır bir hata veriyor.
-  Son adım (sürüyor): sistemin panelden eklenen bütün kutuları kendiliğinden izlemesi.
-
-## Sırada ne var?
-1. **Ertelendi (senin kararın):** işleyici yalnızca ayrı bir Gmail etiketini ("FlowPilot") izlesin mi?
-2. Sırada: demo hesabı, "demo verisini sıfırla", README ve tanıtım, internete koyma (M6'nın geri kalanı).
-3. **Sonraya not:** panelden "posta kutunu bağla" (her şirket kendi kutusunu bağlasın) v1'de yok.
-
-## Senden beklenenler
+- **26 Kasım — panelden posta kutusu bağlama (bitti):** sistemi kuran herkes artık ayar dosyasıyla uğraşmadan, panelde
+  sol menüdeki "Posta kutuları"ndan bir ya da birkaç kutu (ör. satinalma@, finans@) bağlayabiliyor: sağlayıcıyı seçer
+  (Gmail, Yandex, iCloud ya da diğer), adresi ve uygulama şifresini yazar, "Bağlantıyı sına" der. Sistem eklenen kutuları
+  kendiliğinden izlemeye başlıyor, yeniden başlatmaya gerek yok; her kutunun yanında son kontrol zamanı ve varsa hatası
+  görünüyor. Şifreler şifrelenmiş saklanıyor, hiçbir ekranda görünmüyor. Kodu Neon yazdı; ben denetimde üç sorun buldum ve
+  düzelttirdim: kayıtlı şifre başka bir sunucuya gönderilebiliyordu, bir test sonsuza kadar takılıyordu, yanıt vermeyen tek
+  bir sunucu bütün kutuların izlenmesini durdurabiliyordu.
 - **Test posta kutusu:** yeni bir Gmail hesabı aç (kendi hesabın değil), iki adımlı doğrulamayı aç ve bir
   "uygulama şifresi" al (Google Hesabı → Güvenlik → Uygulama şifreleri). `backend/.env` dosyasına sen yaz;
   ben şifre girmiyorum: `FLOWPILOT_IMAP_HOST=imap.gmail.com`, `FLOWPILOT_IMAP_USER=<yeni adres>`,

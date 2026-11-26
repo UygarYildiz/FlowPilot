@@ -218,7 +218,7 @@
 **Sonuçlar:** Kodu Neon yazdı (yeni çalışma biçimi: Neon geliştirir, Claude denetler). Claude'un denetimi bir hata buldu: eksik dosyada 200 HTML dönüyordu (yeni sürümden sonra açık kalmış eski sekme JS yerine HTML alıp bozulurdu); Neon düzeltti. Son parçasında nokta olan bir SPA yolu açılırsa 404 alır; bugünkü yolların hiçbiri öyle değil.
 
 ## ADR-024: Posta kutuları panelden bağlanır (IMAP + uygulama şifresi, şifreli saklama)
-**Tarih:** 2026-11-26 · **Durum:** Kabul edildi (3 adım; 1. adım yapıldı)
+**Tarih:** 2026-11-26 · **Durum:** Kabul edildi (3 adım yapıldı)
 **Bağlam:** Kullanıcı panelden posta kutusu bağlamayı kapsama aldı (önceden v1 "Sonrası"). Proje açık kaynak/portfolyo: isteyen kendi sunucusuna kurup ayar dosyasıyla uğraşmadan, esnek ve kolayca yapılandırabilmeli. Bugün tek kutu `.env`'den okunuyor.
 **Karar:**
 - Kurulum başına tek şirket (çok kiracılık yok), **birden çok kutu** (`mailbox` tablosu, göç `e1f2a3b4c5d6`; `host+username+folder` tekil). Yönetici ekler, düzenler, sınar, siler; `.env` kutusu listede salt-okunur görünür ve çalışmaya devam eder.
@@ -226,5 +226,6 @@
 - Şifre Fernet ile şifreli saklanır (`core/crypto.py`); anahtar `FLOWPILOT_ENCRYPTION_KEY`, yoksa `secret_key`'den HKDF-SHA256 (geliştirme dışında açılışta uyarı). Anahtar değişirse çökmez: "şifre okunamadı, yeniden girin". Şifre hiçbir yanıtta, logda, denetim olayında yer almaz.
 - Kayıtlı şifre yalnızca kayıtlı sunucu/port/kullanıcıyla kullanılır: sınamada ya da PATCH'te bunlar değişirse yeni şifre zorunlu (denetimde bulunan sızdırma yolu).
 - `/api/mailboxes*` yalnızca yönetici; demo modunda 404 (herkese açık demoda keyfî sunucuya bağlanma ve şifre saklama yok). `mailbox` demo anlık görüntüsünden dışlanır. Denetim olayları `mailbox.created|updated|deleted|tested`.
-- Adımlar: (1) arka uç ✅, (2) panel ekranı, (3) işleyici bütün etkin kutuları izler, durum alanlarını (`last_checked_at`, `last_success_at`, `last_error`) yazar.
+- Adımlar: (1) arka uç, (2) panel ekranı, (3) işleyici — hepsi yapıldı.
+- İşleyici (3. adım): iş parçacığı yerine **tek döngü** (`run_multi_worker`): SQLAlchemy oturumu iş parçacığı güvenli değil ve sınıflandırma + ajanlar zaten tek yerde sırayla çalışmalı. Tek kutuda IDLE korunur; birden çok kutuda 30 sn'de bir yoklanır (kriter 10: ≤60 sn). Yapılandırma `worker_reload_seconds` (30) aralıkla yeniden okunur: eklenen başlar, silinen/kapatılan durur, değişen yeniden bağlanır. Kutu başına üstel geri çekilme (5 → 300 sn); bir kutunun hatası diğerlerini durdurmaz. Her IMAP komutu `imap_timeout_seconds` (30) ile sınırlı: tek döngüde yanıtsız bir sunucu bütün kutuları kilitlemesin (denetim bulgusu). `Email.source`: `.env` kutusu `imap`, DB kutusu `imap:<id'nin 12 hex'i>` (≤32). Klasör adları IMAP değiştirilmiş UTF-7 + tırnaklama (`format_imap_folder`).
 **Sonuçlar:** Kodu Neon yazdı, Claude denetledi. Bedeli: sunucuda şifreli de olsa üçüncü taraf posta şifresi tutuluyor; anahtarın güvenliği kurulumu yapana kalır (README'de anlatılacak).

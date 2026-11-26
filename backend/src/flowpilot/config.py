@@ -49,10 +49,14 @@ class Settings(BaseSettings):
     imap_folder: str = "INBOX"
     # İşleyici (ADR-017): IDLE ile en çok bu kadar bekler, sonra bir tur atar (yeniden deneme için).
     imap_idle_seconds: float = 300.0
+    # IMAP bağlantı ve komut zaman aşımı (sn).
+    imap_timeout_seconds: float = 30.0
     # Sunucu IDLE desteklemiyorsa yoklama aralığı.
     imap_poll_seconds: float = 60.0
     # Model erişilemediği için bekleyen iş varsa işleyici bu aralıkla yeniden dener.
     worker_retry_seconds: float = 60.0
+    # İşleyici veritabanındaki posta kutusu değişikliklerini bu aralıkla (sn) yeniden okur.
+    worker_reload_seconds: float = 30.0
     # İkinci görüş (Gemini) alınamayan e-posta bu kadar ertelendikten sonra insana gider.
     classify_max_deferrals: int = 3
     # Derlenmiş panel klasörü (ör. `../frontend/dist`); boşsa panel sunulmaz (geliştirmede Vite).

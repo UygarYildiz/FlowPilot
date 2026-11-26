@@ -14,18 +14,21 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager, closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from flowpilot.core.agent_runner import AgentReport, run_pending_agents
+from flowpilot.core.crypto import SecretDecryptError, decrypt_secret
 from flowpilot.core.decision.engine import Classifier
 from flowpilot.core.decision.runner import ClassifyReport, classify_pending
 from flowpilot.core.ingestion.runner import RunReport
 from flowpilot.core.ingestion.service import ingest
-from flowpilot.core.ingestion.sources.imap import ImapError, ImapMailbox
-from flowpilot.core.models import Email, MailboxCursor
+from flowpilot.core.ingestion.sources.imap import ImapError, ImapMailbox, cursor_key
+from flowpilot.core.models import Email, Mailbox, MailboxCursor
 from flowpilot.core.registry import DepartmentRegistry
 from flowpilot.core.storage import AttachmentStorage
 
@@ -206,3 +209,351 @@ def run_worker(
             sleep(backoff)
             backoff = min(backoff * 2, 300.0)
     mailbox.close()
+
+
+@dataclass(frozen=True)
+class EnvMailboxConfig:
+    host: str
+    port: int
+    username: str
+    password: str
+    folder: str
+
+
+@dataclass(frozen=True)
+class MailboxSpec:
+    key: str
+    source_name: str
+    mailbox_id: UUID | None
+    name: str
+    host: str
+    port: int
+    username: str
+    password: str | None
+    password_error: str | None
+    folder: str
+    signature: tuple[Any, ...]
+
+
+def mailbox_source_tag(mailbox_id: UUID) -> str:
+    """`Email.source` (`String(32)`) için posta kutusuna özgü 17 karakterlik etiket."""
+    return f"imap:{mailbox_id.hex[:12]}"
+
+
+def load_mailbox_specs(
+    session_scope: SessionScope,
+    *,
+    env_mailbox: EnvMailboxConfig | None,
+    encryption_key: str,
+    secret_key: str,
+) -> list[MailboxSpec]:
+    """Veritabanındaki etkin kutuları ve `.env` kutusunu `cursor_key` ile tekilleştirerek yükler."""
+    specs_by_key: dict[str, MailboxSpec] = {}
+
+    if (
+        env_mailbox is not None
+        and env_mailbox.host.strip()
+        and env_mailbox.username.strip()
+        and env_mailbox.password
+    ):
+        env_key = cursor_key(env_mailbox.host, env_mailbox.username, env_mailbox.folder)
+        env_folder = env_mailbox.folder.strip() or "INBOX"
+        env_host = env_mailbox.host.strip().lower()
+        env_user = env_mailbox.username.strip()
+        specs_by_key[env_key] = MailboxSpec(
+            key=env_key,
+            source_name="imap",
+            mailbox_id=None,
+            name=f"{env_user} (.env)",
+            host=env_host,
+            port=env_mailbox.port,
+            username=env_user,
+            password=env_mailbox.password,
+            password_error=None,
+            folder=env_folder,
+            signature=(env_host, env_mailbox.port, env_user, env_mailbox.password, env_folder),
+        )
+
+    with session_scope() as session:
+        rows = session.scalars(
+            select(Mailbox)
+            .where(Mailbox.enabled.is_(True))
+            .order_by(Mailbox.created_at, Mailbox.name)
+        ).all()
+        for row in rows:
+            key = cursor_key(row.host, row.username, row.folder)
+            plain_password: str | None
+            pw_error: str | None = None
+            try:
+                plain_password = decrypt_secret(
+                    row.password_encrypted,
+                    encryption_key=encryption_key,
+                    secret_key=secret_key,
+                )
+            except SecretDecryptError as exc:
+                plain_password = None
+                pw_error = str(exc)
+            # Aynı cursor_key varsa veritabanı (panel) ayarı `.env` ayarının önüne geçer.
+            specs_by_key[key] = MailboxSpec(
+                key=key,
+                source_name=mailbox_source_tag(row.id),
+                mailbox_id=row.id,
+                name=row.name,
+                host=row.host,
+                port=row.port,
+                username=row.username,
+                password=plain_password,
+                password_error=pw_error,
+                folder=row.folder,
+                signature=(row.host, row.port, row.username, row.password_encrypted, row.folder),
+            )
+
+    return list(specs_by_key.values())
+
+
+def _short_imap_error(exc: Exception) -> str:
+    if isinstance(exc, TimeoutError):
+        return "Sunucu yanıt vermedi (zaman aşımı)."
+    if isinstance(exc, OSError) and not isinstance(exc, ImapError):
+        return "Sunucuya ulaşılamadı."
+    text = str(exc).strip().splitlines()[0] if str(exc).strip() else type(exc).__name__
+    if "AUTHENTICATIONFAILED" in text.upper() or "LOGIN" in text.upper():
+        return "Kullanıcı adı veya uygulama şifresi hatalı."
+    return text[:400]
+
+
+def _record_mailbox_status(
+    session_scope: SessionScope,
+    mailbox_id: UUID | None,
+    *,
+    checked_at: datetime,
+    success_at: datetime | None = None,
+    error: str | None = None,
+) -> None:
+    if mailbox_id is None:
+        return
+    with session_scope() as session:
+        row = session.get(Mailbox, mailbox_id)
+        if row is None:
+            return
+        row.last_checked_at = checked_at
+        if success_at is not None:
+            row.last_success_at = success_at
+            row.last_error = None
+        else:
+            row.last_error = error
+
+
+@dataclass
+class _ManagedMailbox:
+    spec: MailboxSpec
+    mailbox: ImapMailbox | None
+    backoff: float = 5.0
+    next_retry_at: float = 0.0
+    reported_decrypt_error: bool = False
+
+
+def run_multi_worker(
+    *,
+    load_specs: Callable[[], list[MailboxSpec]],
+    session_scope: SessionScope,
+    storage: AttachmentStorage,
+    classifier: Classifier,
+    registry: DepartmentRegistry,
+    since_days: int | None = None,
+    idle_seconds: float = 300.0,
+    poll_seconds: float = 60.0,
+    retry_seconds: float = 60.0,
+    reload_seconds: float = 30.0,
+    imap_timeout_seconds: float = 30.0,
+    max_deferrals: int = 3,
+    connect: Callable[[str, int], Any] | None = None,
+    should_stop: Callable[[], bool] = lambda: False,
+    sleep: Callable[[float], None] = time.sleep,
+    monotonic: Callable[[], float] = time.monotonic,
+) -> None:
+    """Birden çok posta kutusunu tek döngüde izler; yapılandırma değişikliklerini canlı alır."""
+    managed: dict[str, _ManagedMailbox] = {}
+    is_known = known_message_ids(session_scope)
+    next_reload_at = 0.0
+    db_backoff = 5.0
+    logged_empty = False
+
+    def close_all() -> None:
+        for entry in managed.values():
+            if entry.mailbox is not None:
+                entry.mailbox.close()
+
+    def build_mailbox(spec: MailboxSpec) -> ImapMailbox | None:
+        if spec.password is None:
+            return None
+        load_cursor, save_cursor = cursor_store(session_scope, spec.key)
+        return ImapMailbox(
+            host=spec.host,
+            port=spec.port,
+            user=spec.username,
+            password=spec.password,
+            folder=spec.folder,
+            since_days=since_days,
+            timeout=imap_timeout_seconds,
+            is_known=is_known,
+            load_cursor=None if since_days else load_cursor,
+            save_cursor=save_cursor,
+            connect=connect,
+            source_name=spec.source_name,
+        )
+
+    def sync_specs() -> None:
+        nonlocal logged_empty
+        specs = load_specs()
+        wanted = {s.key: s for s in specs}
+
+        for key in list(managed):
+            if key not in wanted:
+                entry = managed.pop(key)
+                if entry.mailbox is not None:
+                    entry.mailbox.close()
+                log.info("Posta kutusu durduruldu: %s", entry.spec.name)
+
+        for key, spec in wanted.items():
+            current = managed.get(key)
+            if current is None:
+                managed[key] = _ManagedMailbox(spec=spec, mailbox=build_mailbox(spec))
+                log.info("Posta kutusu izlemeye eklendi: %s (%s)", spec.name, spec.folder)
+            elif current.spec.signature != spec.signature:
+                if current.mailbox is not None:
+                    current.mailbox.close()
+                managed[key] = _ManagedMailbox(spec=spec, mailbox=build_mailbox(spec))
+                log.info("Posta kutusu yeniden bağlanacak: %s", spec.name)
+
+        if not managed:
+            if not logged_empty:
+                log.info("İzlenecek posta kutusu yok; yeni kutu bekleniyor")
+                logged_empty = True
+        else:
+            logged_empty = False
+
+    try:
+        while not should_stop():
+            try:
+                now_mono = monotonic()
+                if now_mono >= next_reload_at:
+                    sync_specs()
+                    next_reload_at = now_mono + reload_seconds
+
+                if not managed:
+                    db_backoff = 5.0
+                    if should_stop():
+                        break
+                    sleep(min(reload_seconds, poll_seconds))
+                    continue
+
+                started = monotonic()
+                ingested_total = RunReport()
+                for entry in list(managed.values()):
+                    if should_stop():
+                        break
+                    spec = entry.spec
+                    if entry.mailbox is None:
+                        if not entry.reported_decrypt_error:
+                            err = spec.password_error or "Şifre okunamadı, yeniden girin."
+                            log.warning("Posta kutusu atlandı (%s): %s", spec.name, err)
+                            _record_mailbox_status(
+                                session_scope,
+                                spec.mailbox_id,
+                                checked_at=datetime.now(UTC),
+                                error=err,
+                            )
+                            entry.reported_decrypt_error = True
+                        continue
+
+                    if monotonic() < entry.next_retry_at:
+                        continue
+
+                    checked_at = datetime.now(UTC)
+                    try:
+                        if not entry.mailbox.is_open:
+                            entry.mailbox.open()
+                            mode = (
+                                "IDLE (anında)"
+                                if entry.mailbox.supports_idle
+                                else f"yoklama ({poll_seconds:.0f} sn)"
+                            )
+                            log.info(
+                                "Posta kutusuna bağlanıldı (%s) · bekleme: %s", spec.name, mode
+                            )
+                        part = ingest_new(entry.mailbox, session_scope, storage)
+                        ingested_total.created += part.created
+                        ingested_total.duplicates += part.duplicates
+                        ingested_total.failed.extend(part.failed)
+                        entry.backoff = 5.0
+                        entry.next_retry_at = 0.0
+                        _record_mailbox_status(
+                            session_scope,
+                            spec.mailbox_id,
+                            checked_at=checked_at,
+                            success_at=datetime.now(UTC),
+                        )
+                    except OperationalError:
+                        raise
+                    except (ImapError, imaplib.IMAP4.error, OSError) as exc:
+                        short_err = _short_imap_error(exc)
+                        log.warning(
+                            "Posta kutusu bağlantısı (%s): %s · %.0f sn sonra yeniden denenecek",
+                            spec.name,
+                            short_err,
+                            entry.backoff,
+                        )
+                        entry.mailbox.close()
+                        _record_mailbox_status(
+                            session_scope,
+                            spec.mailbox_id,
+                            checked_at=checked_at,
+                            error=short_err,
+                        )
+                        entry.next_retry_at = monotonic() + entry.backoff
+                        entry.backoff = min(entry.backoff * 2, 300.0)
+
+                classify = classify_pending(
+                    session_scope, classifier=classifier, max_deferrals=max_deferrals
+                )
+                agents = run_pending_agents(session_scope, registry=registry)
+                report = CycleReport(ingested_total, classify, agents, monotonic() - started)
+                _log_cycle(report)
+                db_backoff = 5.0
+
+                if should_stop():
+                    break
+
+                timeout = min(idle_seconds, reload_seconds)
+                if report.needs_retry:
+                    timeout = min(timeout, retry_seconds)
+                    log.info("Model erişilemedi; %.0f sn sonra yeniden denenecek", timeout)
+                now_mono = monotonic()
+                for entry in managed.values():
+                    if entry.next_retry_at > now_mono:
+                        timeout = min(timeout, entry.next_retry_at - now_mono)
+                timeout = max(0.05, timeout)
+
+                open_boxes = [
+                    e.mailbox
+                    for e in managed.values()
+                    if e.mailbox is not None and e.mailbox.is_open
+                ]
+                if len(open_boxes) == 1:
+                    if open_boxes[0].wait(timeout, poll_seconds=min(poll_seconds, timeout)):
+                        log.info("Yeni e-posta geldi")
+                else:
+                    sleep(min(poll_seconds, timeout))
+            except OperationalError as exc:
+                reason = str(exc.orig or exc).splitlines()[0]
+                log.warning(
+                    "Veritabanına ulaşılamıyor: %s · %.0f sn sonra yeniden denenecek",
+                    reason,
+                    db_backoff,
+                )
+                close_all()
+                sleep(db_backoff)
+                db_backoff = min(db_backoff * 2, 300.0)
+    finally:
+        close_all()

@@ -4,6 +4,7 @@ Posta kutusunda hiçbir şeyi değiştirmez (okundu işareti dahil). Son `since_
 e-postalarını getirir; daha önce kaydedilenleri giriş servisinin tekrar önlemesi ayıklar.
 """
 
+import base64
 import contextlib
 import imaplib
 import re
@@ -33,6 +34,40 @@ class ImapError(Exception):
 def cursor_key(host: str, username: str, folder: str) -> str:
     """`mailbox_cursor` tablosu için kanonik anahtar (`kullanici@sunucu/klasor`)."""
     return f"{username.strip()}@{host.strip().lower()}/{folder.strip() or 'INBOX'}"
+
+
+def encode_imap_utf7(value: str) -> str:
+    """RFC 3501 §5.1.3 değiştirilmiş UTF-7 kodlaması (Türkçe/Unicode klasör adları)."""
+    out: list[str] = []
+    non_ascii: list[str] = []
+
+    def flush_non_ascii() -> None:
+        if not non_ascii:
+            return
+        raw = "".join(non_ascii).encode("utf-16-be")
+        b64 = base64.b64encode(raw).decode("ascii").rstrip("=").replace("/", ",")
+        out.append(f"&{b64}-")
+        non_ascii.clear()
+
+    for ch in value:
+        code = ord(ch)
+        if 0x20 <= code <= 0x7E:
+            flush_non_ascii()
+            out.append("&-" if ch == "&" else ch)
+        else:
+            non_ascii.append(ch)
+    flush_non_ascii()
+    return "".join(out)
+
+
+def format_imap_folder(folder: str) -> str:
+    """IMAP SELECT için klasör adını değiştirilmiş UTF-7'ye çevirir ve gerekirse tırnaklar."""
+    clean = folder.strip() or "INBOX"
+    encoded = encode_imap_utf7(clean)
+    if any(c in encoded for c in (" ", '"', "\\", "(", ")", "{", "%", "*", "&")):
+        escaped = encoded.replace("\\", "\\\\").replace('"', '\\"')
+        return f'"{escaped}"'
+    return encoded
 
 
 @dataclass(frozen=True)
@@ -90,7 +125,7 @@ def test_connection(
                         if parsed:
                             folders = parsed
         stage = "select"
-        data = ImapSource._check(conn.select(folder, readonly=True), "SELECT")
+        data = ImapSource._check(conn.select(format_imap_folder(folder), readonly=True), "SELECT")
         message_count: int | None = None
         if data and data[0]:
             raw_count = (
@@ -135,6 +170,7 @@ class ImapSource:
         port: int = 993,
         folder: str = "INBOX",
         since_days: int = 7,
+        timeout: float = 30.0,
         connect: Callable[[str, int], Any] | None = None,
         now: datetime | None = None,
     ) -> None:
@@ -142,7 +178,7 @@ class ImapSource:
         self._user, self._password = user, password
         self._folder = folder
         self._since_days = since_days
-        self._connect = connect or imaplib.IMAP4_SSL
+        self._connect = connect or (lambda h, p: imaplib.IMAP4_SSL(h, p, timeout=timeout))
         self._now = now or datetime.now(UTC)
 
     @staticmethod
@@ -156,7 +192,7 @@ class ImapSource:
         conn = self._connect(self._host, self._port)
         try:
             self._check(conn.login(self._user, self._password), "LOGIN")
-            self._check(conn.select(self._folder, readonly=True), "SELECT")
+            self._check(conn.select(format_imap_folder(self._folder), readonly=True), "SELECT")
             since = imap_date(self._now - timedelta(days=self._since_days))
             data = self._check(conn.uid("SEARCH", "SINCE", since), "SEARCH")
             uids = data[0].split() if data and data[0] else []
@@ -212,13 +248,16 @@ class ImapMailbox:
         port: int = 993,
         folder: str = "INBOX",
         since_days: int | None = None,
+        timeout: float = 30.0,
         is_known: Callable[[str], bool] = lambda message_id: False,
         load_cursor: Callable[[], tuple[str, int] | None] | None = None,
         save_cursor: Callable[[str, int], None] | None = None,
         connect: Callable[[str, int], Any] | None = None,
         readable: Callable[[Any, float], bool] = _select_readable,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        source_name: str = "imap",
     ) -> None:
+        self.name = source_name
         self._host, self._port = host, port
         self._user, self._password = user, password
         self._folder = folder
@@ -226,7 +265,7 @@ class ImapMailbox:
         self._is_known = is_known
         self._load_cursor = load_cursor
         self._save_cursor = save_cursor
-        self._connect = connect or imaplib.IMAP4_SSL
+        self._connect = connect or (lambda h, p: imaplib.IMAP4_SSL(h, p, timeout=timeout))
         self._readable = readable
         self._now = now
         self._conn: Any = None
@@ -247,7 +286,9 @@ class ImapMailbox:
         self._conn = conn
         try:
             ImapSource._check(conn.login(self._user, self._password), "LOGIN")
-            ImapSource._check(conn.select(self._folder, readonly=True), "SELECT")
+            ImapSource._check(
+                conn.select(format_imap_folder(self._folder), readonly=True), "SELECT"
+            )
         except Exception:
             self.close()
             raise
