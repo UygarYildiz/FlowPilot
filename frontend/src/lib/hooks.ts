@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from './api'
 
 export const keys = {
+  authConfig: ['authConfig'] as const,
   me: ['me'] as const,
   counts: ['counts'] as const,
   emails: ['emails'] as const,

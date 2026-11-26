@@ -29,6 +29,14 @@ class Settings(BaseSettings):
     secret_key: str = "dev-secret-change-me"
     # Demo kullanıcılarının şifresi (`flowpilot users demo`). Yalnızca kurgusal demo içindir.
     demo_password: str = "flowpilot-demo"
+    # Canlı demo (ADR-022): açıkken panelde "demo verisini sıfırla" ve `POST /api/demo/reset` var.
+    # Gerçek kurulumda kapalı kalır: sıfırlama bütün e-postaları ve kayıtları siler.
+    demo_mode: bool = False
+    demo_snapshot: str = "seed/atlas/demo_snapshot.json"
+    # `flowpilot demo build`'in kullandığı geçici veritabanı (her seferinde baştan kurulur).
+    demo_build_database_url: str = (
+        "postgresql+psycopg://flowpilot:flowpilot@localhost:5433/flowpilot_demo_build"
+    )
     database_url: str = "postgresql+psycopg://flowpilot:flowpilot@localhost:5433/flowpilot"
     storage_dir: str = "var/attachments"
     seed_dir: str = "seed/atlas"

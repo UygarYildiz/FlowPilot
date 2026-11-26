@@ -27,6 +27,7 @@ const actionLabel: Record<string, string> = {
   'email.dismissed': 'İlgisiz olarak kapatıldı',
   'route.done': 'Departman işi kapattı',
   'users.demo_ensured': 'Demo kullanıcıları hazırlandı',
+  'demo.reset': 'Demo verisi sıfırlandı',
   'agent.ran': 'Ajan e-postayı inceledi',
   'agent.failed': 'Ajan çalışamadı',
   'proposal.created': 'Ajan öneri hazırladı',
@@ -64,6 +65,18 @@ export function agentNoProposalText(note: string | null): string {
 export const PARSE_PROBLEM_TITLE = 'E-posta tam okunamadı'
 export const PARSE_PROBLEM_BODY = 'İçerik ayrıştırılamadığı için ham e-posta ek olarak saklandı:'
 export const PARSE_WARNINGS_LABEL = 'Bazı karakterler okunamadı'
+
+export const DEMO_RESET_BUTTON = 'Demo verisini sıfırla'
+export const DEMO_RESET_CONFIRM_TITLE = 'Demo verisini sıfırla'
+export const DEMO_RESET_CONFIRM_BODY =
+  'Tüm e-postalar, kararlar, öneriler ve denetim kaydı ilk hâline döner. Hesaplar silinmez.'
+export const DEMO_RESET_CONFIRM_OK = 'Sıfırla'
+export const DEMO_RESET_CONFIRM_CANCEL = 'Vazgeç'
+export const DEMO_RESET_PENDING = 'Sıfırlanıyor…'
+
+export function demoResetSuccessText(emails: number, proposals: number): string {
+  return `Demo verisi sıfırlandı: ${emails} e-posta, ${proposals} öneri yüklendi.`
+}
 
 export const UNKNOWN = 'unknown'
 

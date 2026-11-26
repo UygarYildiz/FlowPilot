@@ -6,12 +6,15 @@
     uv run flowpilot users demo                demo panel kullanıcılarını oluştur/güncelle
     uv run flowpilot worker                    posta kutusunu izle, gelen e-postayı uçtan uca işle
     uv run flowpilot latency                   gelişten yönlendirmeye/öneriye süre (kriter 10)
+    uv run flowpilot demo build                demo anlık görüntüsünü ayrı bir veritabanında üret
+    uv run flowpilot demo reset --yes          veritabanını demo anlık görüntüsüne döndür (siler!)
 
 Sınıflandırma motoru `FLOWPILOT_DECISION_ENGINE` ile seçilir (llm | clef); llm için sağlayıcı
 `FLOWPILOT_LLM_PROVIDER` (fake | gemini).
 """
 
 import argparse
+import json
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -149,6 +152,10 @@ def _worker(args: argparse.Namespace, settings: Settings, parser: argparse.Argum
     from flowpilot.core.ingestion.sources.imap import ImapMailbox
     from flowpilot.worker import cursor_store, known_message_ids, run_worker
 
+    if settings.demo_mode:
+        # ADR-022: demo verisi sıfırlanırken gerçek posta işlemek yarış ve veri karışması demek.
+        print("! Demo modunda (FLOWPILOT_DEMO_MODE=true) işleyici çalıştırılmaz.")
+        return 1
     logging.basicConfig(
         stream=sys.stdout,  # main() stdout'u UTF-8 yapar; stderr Windows'ta Türkçeyi bozar
         level=logging.DEBUG if args.verbose else logging.INFO,
@@ -216,6 +223,89 @@ def _users_demo(settings: Settings) -> int:
     for email in emails:
         print(f"  {email}")
     return 0
+
+
+def _demo_build(settings: Settings) -> int:
+    from functools import partial
+
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine, make_url
+    from sqlalchemy import text as sql
+
+    from flowpilot import demo
+    from flowpilot.core.agent_runner import run_pending_agents
+    from flowpilot.core.storage import MemoryStorage
+
+    url = make_url(settings.demo_build_database_url)
+    if url.database == make_url(settings.database_url).database:
+        print("! demo_build_database_url ana veritabanıyla aynı olamaz (baştan silinir).")
+        return 1
+    admin = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        if not conn.scalar(
+            sql("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": url.database}
+        ):
+            conn.execute(sql(f'CREATE DATABASE "{url.database}"'))
+    admin.dispose()
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(sql("DROP SCHEMA public CASCADE; CREATE SCHEMA public"))
+    backend = Path(__file__).resolve().parents[2]
+    config = Config(str(backend / "alembic.ini"))
+    config.set_main_option("script_location", str(backend / "migrations"))
+    config.set_main_option("sqlalchemy.url", url.render_as_string(hide_password=False))
+    command.upgrade(config, "head")
+    scope = partial(session_scope, engine)
+
+    def process() -> None:
+        ingested = run_source(SeedSource(settings.seed_dir), scope, MemoryStorage())
+        registry = get_registry()
+        classified = classify_pending(
+            scope,
+            classifier=build_classifier(settings, registry),
+            max_deferrals=settings.classify_max_deferrals,
+        )
+        agents = run_pending_agents(scope, registry=registry)
+        print(
+            f"Seed: {ingested.created} e-posta · yönlendirildi {classified.routed}, "
+            f"inceleme {classified.needs_review}, ertelendi {classified.deferred} · "
+            f"ajan {agents.succeeded}, öneri {agents.proposals}"
+        )
+        failed = [*ingested.failed, *classified.failed, *agents.failed]
+        if failed or classified.deferred:
+            raise demo.DemoError("Seed tam işlenemedi: " + "; ".join(failed or ["ertelenen var"]))
+
+    snapshot = demo.build(scope, process=process)
+    engine.dispose()
+    path = Path(settings.demo_snapshot)
+    path.write_text(json.dumps(snapshot, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    rows = sum(len(r) for r in snapshot["tables"].values())
+    print(f"Anlık görüntü: {path} ({len(snapshot['tables'])} tablo, {rows} satır)")
+    return 0
+
+
+def _demo_reset(args: argparse.Namespace, settings: Settings) -> int:
+    from flowpilot import demo
+
+    if not args.yes:
+        print("! Bu komut veritabanındaki bütün e-postaları ve kayıtları siler. Onay: --yes")
+        return 1
+    snapshot = demo.load_snapshot(Path(settings.demo_snapshot))
+    with session_scope() as session:
+        report = demo.reset(
+            session,
+            snapshot=snapshot,
+            storage=LocalStorage(settings.storage_dir),
+            seed_dir=Path(settings.seed_dir),
+            demo_password=settings.demo_password,
+            actor="cli",
+        )
+    print(
+        f"Demo sıfırlandı: {report.emails} e-posta, {report.proposals} öneri, "
+        f"{report.attachments_restored} ek dosyası ({report.attachments_missing} eksik)"
+    )
+    return 1 if report.attachments_missing else 0
 
 
 def _eval_rescore(args: argparse.Namespace) -> int:
@@ -306,6 +396,14 @@ def main(argv: list[str] | None = None) -> int:
     latency_parser = commands.add_parser("latency", help="Gelişten öneriye süre (kriter 10)")
     latency_parser.add_argument("--source", default="imap")
 
+    demo_parser = commands.add_parser("demo", help="Canlı demo verisi (ADR-022)")
+    demo_commands = demo_parser.add_subparsers(dest="demo_command", required=True)
+    demo_commands.add_parser(
+        "build", help="Anlık görüntüyü ayrı veritabanında üret (model çağırır)"
+    )
+    reset_parser = demo_commands.add_parser("reset", help="Veritabanını anlık görüntüye döndür")
+    reset_parser.add_argument("--yes", action="store_true", help="Silmeyi onayla")
+
     args = parser.parse_args(argv)
     settings = get_settings()
     if args.command == "ingest":
@@ -320,6 +418,10 @@ def main(argv: list[str] | None = None) -> int:
         return _latency(args)
     if args.command == "users":
         return _users_demo(settings)
+    if args.command == "demo":
+        return (
+            _demo_build(settings) if args.demo_command == "build" else _demo_reset(args, settings)
+        )
     if args.suite == "rescore":
         return _eval_rescore(args)
     if args.suite == "extraction":

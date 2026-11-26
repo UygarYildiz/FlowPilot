@@ -61,6 +61,13 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
    **Ayrıştırılamayan e-posta → yapıldı (ADR-021):** atlanmıyor; hoşgörülü çözümleme, olmazsa `parse_problem` + ham
    `.eml` eki, model çağrılmadan `needs_review` (göç `d7e8f9a0b1c2`, dev DB'ye uygulandı). Panel: Neon. Çapraz incelendi.
    Gmail etiketi kararı kullanıcıda ertelendi.
+   **Demo sıfırlama → yapıldı (ADR-022):** `flowpilot demo build|reset`, `POST /api/demo/reset` (yalnızca
+   `FLOWPILOT_DEMO_MODE=true` + yönetici), `GET /api/auth/config`; panel (Neon) düğme + giriş sayfası. Anlık görüntü
+   `seed/atlas/demo_snapshot.json`: 15 seed e-postası (13 yönlendirildi, 2 inceleme), 6 öneri. Ayrı demo DB'sinde
+   (`flowpilot_demo_build`, `.claude/launch.json` `api-demo`) API ile denendi: departman 403, yönetici 200 (~1,2 sn),
+   onaylanan öneri sıfırlamayla `pending`e döndü, eşzamanlı ikinci istek 409. Panel görsel olarak demo API'siyle
+   denenmedi (8000'de kullanıcının API'si açıktı; Vite vekili sabit 8000). Geliştirme DB'sinde `demo reset`
+   çalıştırılmadı (gerçek e-postayı da siler).
 4. Sonra: panelde posta kutusu durumu (bağlı mı, son kontrol)? Demo hesabı, "demo verisini sıfırla", paneli
    FastAPI'den sunma, README/GIF, CHANGELOG `v1.0.0`, yayın (Render: web + worker).
 5. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.

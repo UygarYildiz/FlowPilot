@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import { createQueryClient, routes } from './router'
@@ -24,7 +24,10 @@ function renderAt(path: string) {
   )
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 test('giriş yapılmamışsa giriş sayfasına yönlendirir', async () => {
   respond({ '/api/auth/me': { status: 401, body: { detail: 'Giriş yapmanız gerekiyor.' } } })
@@ -384,4 +387,126 @@ test('kısmi ayrıştırmada email.received olayında parse_warnings uyarısın�
   renderAt('/eposta/e2')
   expect(await screen.findByText('E-posta alındı')).toBeDefined()
   expect(screen.getByText('Bazı karakterler okunamadı')).toBeDefined()
+})
+
+test('demo modunda yöneticiye sıfırlama düğmesi görünür, onaylanınca sıfırlar ve ana sayfaya döner', async () => {
+  const fetchMock = vi.fn(async (input: string) => {
+    const path = input.split('?')[0]
+    if (path === '/api/auth/me') {
+      return new Response(
+        JSON.stringify({
+          email: 'yonetici@atlas-endustri.example',
+          name: 'Demo Yönetici',
+          role: 'admin',
+          departments: [],
+          demo_mode: true,
+        }),
+        { status: 200 },
+      )
+    }
+    if (path === '/api/counts') {
+      return new Response(JSON.stringify(COUNTS.body), { status: 200 })
+    }
+    if (path === '/api/audit') {
+      return new Response(JSON.stringify({ total: 0, items: [] }), { status: 200 })
+    }
+    if (path === '/api/emails') {
+      return new Response(JSON.stringify({ total: 0, items: [] }), { status: 200 })
+    }
+    if (path === '/api/demo/reset') {
+      return new Response(JSON.stringify({ emails: 56, proposals: 12 }), { status: 200 })
+    }
+    return new Response(JSON.stringify({ detail: 'yok' }), { status: 404 })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+
+  renderAt('/denetim')
+  const trigger = await screen.findByRole('button', { name: 'Demo verisini sıfırla' })
+  fireEvent.click(trigger)
+
+  const dialog = await screen.findByRole('dialog')
+  expect(dialog.textContent).toContain('Hesaplar silinmez.')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Sıfırla' }))
+
+  expect(await screen.findByRole('status')).toBeDefined()
+  expect(screen.getByRole('status').textContent).toContain('56 e-posta, 12 öneri')
+  expect(await screen.findByRole('heading', { name: 'Tüm e-postalar' })).toBeDefined()
+  await waitFor(() => {
+    expect(fetchMock).toHaveBeenCalledWith('/api/demo/reset', expect.objectContaining({ method: 'POST' }))
+  })
+})
+
+test('demo modu kapalıyken veya departman kullanıcısına sıfırlama düğmesi görünmez', async () => {
+  respond({
+    '/api/auth/me': {
+      status: 200,
+      body: {
+        email: 'satinalma@atlas-endustri.example',
+        name: 'Satın Alma',
+        role: 'department_user',
+        departments: ['procurement'],
+        demo_mode: true,
+      },
+    },
+    '/api/counts': COUNTS_WITH_PROCUREMENT,
+    '/api/emails': { status: 200, body: { total: 0, items: [] } },
+  })
+  renderAt('/')
+  expect(await screen.findByRole('heading', { name: 'Tüm e-postalar' })).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Demo verisini sıfırla' })).toBeNull()
+})
+
+test('demo sıfırlama başarısız olursa onay penceresinde Türkçe hata gösterir', async () => {
+  respond({
+    '/api/auth/me': {
+      status: 200,
+      body: {
+        email: 'yonetici@atlas-endustri.example',
+        name: 'Demo Yönetici',
+        role: 'admin',
+        departments: [],
+        demo_mode: true,
+      },
+    },
+    '/api/counts': COUNTS,
+    '/api/emails': { status: 200, body: { total: 0, items: [] } },
+    '/api/demo/reset': { status: 500, body: { detail: 'Veritabanı meşgul.' } },
+  })
+  renderAt('/')
+  fireEvent.click(await screen.findByRole('button', { name: 'Demo verisini sıfırla' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sıfırla' }))
+
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toContain('Veritabanı meşgul.')
+})
+
+test('giriş sayfası demo_accounts açıkken demo hesaplarını gösterir', async () => {
+  respond({
+    '/api/auth/config': { status: 200, body: { demo_mode: true, demo_accounts: true } },
+  })
+  renderAt('/giris')
+  expect(await screen.findByText('Demo hesapla dene')).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: /Yönetici/ }))
+  const emailInput = screen.getByLabelText('E-posta') as HTMLInputElement
+  expect(emailInput.value).toBe('yonetici@atlas-endustri.example')
+})
+
+test('giriş sayfası demo_accounts kapalıyken veya istek başarısızsa demo hesaplarını gizler', async () => {
+  respond({
+    '/api/auth/config': { status: 200, body: { demo_mode: false, demo_accounts: false } },
+  })
+  renderAt('/giris')
+  expect(await screen.findByRole('heading', { name: 'Giriş yap' })).toBeDefined()
+  await waitFor(() => {
+    expect(screen.queryByText('Demo hesapla dene')).toBeNull()
+  })
+
+  cleanup()
+  respond({
+    '/api/auth/config': { status: 500, body: { detail: 'hata' } },
+  })
+  renderAt('/giris')
+  expect(await screen.findByRole('heading', { name: 'Giriş yap' })).toBeDefined()
+  expect(screen.queryByText('Demo hesapla dene')).toBeNull()
 })

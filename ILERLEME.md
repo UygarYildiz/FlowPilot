@@ -202,6 +202,13 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
   koyuyor, yapay zekâya göndermiyor ve e-postanın orijinal hâlini ek olarak saklıyor. Panelde kırmızı bir uyarı ve
   "ham-eposta.eml" indirme bağlantısı çıkıyor. Neon önce tasarımı eleştirdi (beş açık buldu, hepsi kapatıldı), sonra
   ekran kısmını yaptı.
+- **26 Kasım — "demo verisini sıfırla" (bitti):** canlı demoda her ziyaretçi kurgusal şirketin e-postalarını önceden
+  işlenmiş hâlde görecek: yönlendirmeler, gerekçeler ve onay bekleyen öneriler hazır. Yönetici hesabıyla girilince
+  sol altta "Demo verisini sıfırla" çıkıyor; basınca her şey birkaç saniyede ilk hâline dönüyor, yapay zekâ yeniden
+  çağrılmıyor ve tarihler "bugün"e kayıyor. Bu düğme yalnızca demo kurulumunda var; gerçek bir şirkette görünmez.
+  Neon tasarımı inceleyip gerçek bir hata buldu (sıfırlamadan sonraki ilk kayıt çakışacaktı), ekran kısmını da o yaptı.
+  Denedik: bir öneriyi onayladım, sıfırlayınca yeniden "onay bekliyor" oldu; sıfırlama 1 saniye sürdü. Giriş sayfasındaki
+  demo hesapları da artık yalnızca demoda (ve senin bilgisayarında) görünüyor.
 
 ## Sırada ne var?
 1. **Ertelendi (senin kararın):** işleyici yalnızca ayrı bir Gmail etiketini ("FlowPilot") izlesin mi?

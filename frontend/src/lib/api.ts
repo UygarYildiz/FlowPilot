@@ -15,6 +15,17 @@ export interface User {
   name: string
   role: 'admin' | 'department_user'
   departments: string[]
+  demo_mode?: boolean
+}
+
+export interface DemoResetResult {
+  emails: number
+  proposals: number
+}
+
+export interface AuthConfig {
+  demo_mode: boolean
+  demo_accounts: boolean
 }
 
 export interface Intent {
@@ -202,9 +213,11 @@ const post = <T>(path: string, body: unknown) =>
   request<T>(path, { method: 'POST', body: JSON.stringify(body) })
 
 export const api = {
+  authConfig: () => request<AuthConfig>('/api/auth/config'),
   me: () => request<User>('/api/auth/me'),
   login: (email: string, password: string) => post<User>('/api/auth/login', { email, password }),
   logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
+  resetDemo: () => post<DemoResetResult>('/api/demo/reset', {}),
   counts: () => request<Counts>('/api/counts'),
   emails: (query: EmailQuery) => {
     const params = new URLSearchParams({ view: query.view })

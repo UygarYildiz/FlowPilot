@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api } from '../lib/api'
@@ -18,6 +18,11 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const authConfig = useQuery({
+    queryKey: keys.authConfig,
+    queryFn: api.authConfig,
+    retry: false,
+  })
   const login = useMutation({
     mutationFn: () => api.login(email, password),
     onSuccess: (user) => {
@@ -86,26 +91,28 @@ export default function Login() {
             </button>
           </form>
 
-          <div className="mt-10">
-            <p className="text-sm font-semibold">Demo hesapla dene</p>
-            <ul className="mt-2 divide-y divide-rule border-y border-rule">
-              {DEMO_ACCOUNTS.map((account) => (
-                <li key={account.email}>
-                  <button
-                    type="button"
-                    className="w-full text-left py-2.5 hover:bg-white/60 cursor-pointer"
-                    onClick={() => {
-                      setEmail(account.email)
-                      setPassword(DEMO_PASSWORD)
-                    }}
-                  >
-                    <span className="font-semibold">{account.who}</span>
-                    <span className="block text-sm text-steel">{account.note}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {authConfig.data?.demo_accounts && (
+            <div className="mt-10">
+              <p className="text-sm font-semibold">Demo hesapla dene</p>
+              <ul className="mt-2 divide-y divide-rule border-y border-rule">
+                {DEMO_ACCOUNTS.map((account) => (
+                  <li key={account.email}>
+                    <button
+                      type="button"
+                      className="w-full text-left py-2.5 hover:bg-white/60 cursor-pointer"
+                      onClick={() => {
+                        setEmail(account.email)
+                        setPassword(DEMO_PASSWORD)
+                      }}
+                    >
+                      <span className="font-semibold">{account.who}</span>
+                      <span className="block text-sm text-steel">{account.note}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </section>
     </main>

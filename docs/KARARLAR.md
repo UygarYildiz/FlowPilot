@@ -197,3 +197,15 @@
 - Panel (Neon): e-posta sayfasında uyarı kutusu ve ham ekin indirme bağlantısı; geçmişte "Bazı karakterler okunamadı".
 **Seçenekler:** Kısmi çözümlemeyi de insana göndermek; Neon'la birlikte reddedildi: birkaç bozuk karakter yönlendirmeyi bozmaz, eşik büyük bozulmayı yakalar.
 **Sonuçlar:** Hiçbir e-posta atlanmaz; en kötü durumda ham hâliyle "İnsan baksın"a düşer. %15 eşiği ölçümle değil sezgiyle seçildi.
+
+## ADR-022: Canlı demo anlık görüntüden sıfırlanır
+**Tarih:** 2026-11-26 · **Durum:** Kabul edildi
+**Bağlam:** v1 §3.5 ve kriter 11: demo hesabı ve "demo verisini sıfırla" düğmesi. §8: demoda seed e-postalar önceden işlenmiş gelmeli; her sıfırlamada model çağırmak hem yavaş hem maliyetli olurdu, model yanıtları da çalıştırmadan çalıştırmaya değişiyor.
+**Karar:**
+- `flowpilot demo build`: ayrı ve her seferinde baştan kurulan bir veritabanında (`demo_build_database_url`, ana DB ile aynıysa reddeder; geliştirme DB'sinde gerçek posta var) seed içeri alınır, sınıflandırılır, ajanlar çalışır; veri tabloları `seed/atlas/demo_snapshot.json`'a yazılır (depoya girer). Öneriler bekliyor hâlinde: ziyaretçi onaylar.
+- Dışa/içe aktarma PostgreSQL düzeyinde ve departmandan bağımsız: tablolar katalogdan (`alembic_version`, `app_user`, `mailbox_cursor` hariç), dışa `json_agg`, içe `json_populate_recordset`. Sıra yalnızca NOT NULL yabancı anahtarlara göre; boş bırakılabilir anahtarlar (email ↔ decision döngüsü) önce NULL, sonra birincil anahtarla `UPDATE`. Diziler en büyük kimliğe eşitlenir.
+- Sıfırlama (`flowpilot demo reset --yes`, `POST /api/demo/reset`): tek işlem; danışma kilidi (`pg_try_advisory_xact_lock`, doluysa 409); `TRUNCATE` → yükle → zaman damgaları `now() - snapshot.created_at` kadar kaydırılır (demo hep taze görünür) → ek dosyaları seed klasöründen sha256 ile depoya → demo kullanıcıları → `demo.reset` denetim olayı. Hesaplar ve oturumlar kalır.
+- Uç yalnızca `FLOWPILOT_DEMO_MODE=true` iken var (yoksa 404) ve yalnızca yöneticiye açık. Demo modunda `flowpilot worker` çalışmaz (sıfırlamayla yarış). `GET /api/auth/config` (oturumsuz): `demo_mode`, `demo_accounts` (demo ya da geliştirme ortamı); giriş sayfası demo hesaplarını yalnızca bunda gösterir. `UserOut.demo_mode`.
+- Panel (Neon): kenar çubuğu alt bloğunda "Demo verisini sıfırla", onay penceresi, sonuç bildirimi.
+**Seçenekler:** Her sıfırlamada seed'i kayıtlı model yanıtlarıyla yeniden işlemek (kayıt/oynatma katmanı, kod değişince bozulur); `pg_dump`/`psql` (sunucuda araç ve yetki ister). İkisi de reddedildi.
+**Sonuçlar:** Sıfırlama modelsiz, hızlı ve belirlenimli. Bedeli: şema değişince anlık görüntü yeniden üretilmeli; bunu yakalamak için depodaki anlık görüntü güncel göçlere yüklenerek test edilir (Neon'un önerisi). JSON içindeki tarihler kaymaz. Tasarımın beş noktası Neon'un eleştirisinden (dizi eşitleme, tarih kaydırma, 409, işleyici, giriş sayfası).

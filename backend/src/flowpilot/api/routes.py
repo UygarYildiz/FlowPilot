@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Literal
 from uuid import UUID
 
@@ -5,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 from sqlalchemy.orm import selectinload
 
+from flowpilot import demo
 from flowpilot.api.deps import (
     SESSION_USER_KEY,
     AdminUser,
@@ -18,9 +20,11 @@ from flowpilot.api.schemas import (
     AttachmentOut,
     AuditItem,
     AuditOut,
+    AuthConfigOut,
     CorrectionIn,
     CountsOut,
     DecisionOut,
+    DemoResetOut,
     DepartmentOut,
     EmailDetail,
     EmailListItem,
@@ -33,6 +37,7 @@ from flowpilot.api.schemas import (
     RouteOut,
     UserOut,
 )
+from flowpilot.config import get_settings
 from flowpilot.core.models import (
     AgentRun,
     Attachment,
@@ -67,7 +72,13 @@ SNIPPET_CHARS = 140
 
 
 def _user_out(user: User) -> UserOut:
-    return UserOut(email=user.email, name=user.name, role=user.role, departments=user.departments)
+    return UserOut(
+        email=user.email,
+        name=user.name,
+        role=user.role,
+        departments=user.departments,
+        demo_mode=get_settings().demo_mode,
+    )
 
 
 @router.post("/auth/login")
@@ -83,6 +94,16 @@ def login(body: LoginIn, request: Request, db: Db) -> UserOut:
 @router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
 def logout(request: Request) -> None:
     request.session.clear()
+
+
+@router.get("/auth/config")
+def auth_config() -> AuthConfigOut:
+    """Oturumsuz: giriş sayfası demo hesaplarını yalnızca demoda (ve geliştirmede) gösterir."""
+    settings = get_settings()
+    return AuthConfigOut(
+        demo_mode=settings.demo_mode,
+        demo_accounts=settings.demo_mode or settings.env == "development",
+    )
 
 
 @router.get("/auth/me")
@@ -519,3 +540,31 @@ def audit_log(
         ],
         total=total,
     )
+
+
+# ---------- Canlı demo (ADR-022) ----------
+
+
+@router.post("/demo/reset")
+def reset_demo(user: CurrentUser, db: Db, storage: Storage) -> DemoResetOut:
+    """Demo verisini anlık görüntüye döndürür. Yalnızca demo modunda ve yöneticiye açık."""
+    settings = get_settings()
+    if not settings.demo_mode:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Bulunamadı.")
+    if user.role is not UserRole.ADMIN:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Bu işlem için yönetici yetkisi gerekiyor.")
+    try:
+        snapshot = demo.load_snapshot(Path(settings.demo_snapshot))
+        report = demo.reset(
+            db,
+            snapshot=snapshot,
+            storage=storage,
+            seed_dir=Path(settings.seed_dir),
+            demo_password=settings.demo_password,
+            actor=f"user:{user.email}",
+        )
+    except demo.ResetInProgress as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except demo.DemoError as exc:
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, str(exc)) from exc
+    return DemoResetOut(emails=report.emails, proposals=report.proposals)

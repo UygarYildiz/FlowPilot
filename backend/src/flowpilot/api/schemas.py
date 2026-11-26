@@ -21,6 +21,17 @@ class UserOut(BaseModel):
     name: str
     role: UserRole
     departments: list[str]
+    demo_mode: bool = False  # panel "demo verisini sıfırla"yı yalnızca bu açıkken gösterir
+
+
+class AuthConfigOut(BaseModel):
+    demo_mode: bool
+    demo_accounts: bool  # giriş sayfasında demo hesapları gösterilsin mi
+
+
+class DemoResetOut(BaseModel):
+    emails: int
+    proposals: int
 
 
 class LoginIn(BaseModel):

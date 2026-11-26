@@ -8,6 +8,18 @@
       "port": 8000
     },
     {
+      "name": "api-demo",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["--directory", "backend", "run", "uvicorn", "flowpilot.main:app", "--port", "8000"],
+      "env": {
+        "FLOWPILOT_DEMO_MODE": "true",
+        "FLOWPILOT_ENV": "demo",
+        "FLOWPILOT_DATABASE_URL": "postgresql+psycopg://flowpilot:flowpilot@localhost:5433/flowpilot_demo_build",
+        "FLOWPILOT_STORAGE_DIR": "var/demo-attachments"
+      },
+      "port": 8000
+    },
+    {
       "name": "panel",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "frontend", "run", "dev", "--", "--port", "5173", "--strictPort"],

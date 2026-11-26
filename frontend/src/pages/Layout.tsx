@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Navigate, NavLink, Outlet, useNavigate } from 'react-router'
-import { api, ApiError } from '../lib/api'
-import { useCounts, useMe } from '../lib/hooks'
-import { deptColor } from '../lib/text'
+import DemoResetControl from '../components/DemoResetControl'
+import { api, ApiError, type DemoResetResult } from '../lib/api'
+import { keys, useCounts, useMe } from '../lib/hooks'
+import { demoResetSuccessText, deptColor } from '../lib/text'
 
 function NavItem({
   to,
@@ -47,6 +49,7 @@ export default function Layout() {
   const counts = useCounts()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const [resetNotice, setResetNotice] = useState<string | null>(null)
   const logout = useMutation({
     mutationFn: api.logout,
     onSuccess: () => {
@@ -61,6 +64,13 @@ export default function Layout() {
 
   const user = me.data
   const isAdmin = user.role === 'admin'
+
+  const handleDemoReset = (result: DemoResetResult) => {
+    queryClient.clear()
+    queryClient.setQueryData(keys.me, user)
+    setResetNotice(demoResetSuccessText(result.emails, result.proposals))
+    navigate('/')
+  }
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[15rem_1fr]">
@@ -94,12 +104,28 @@ export default function Layout() {
         <div className="mt-auto px-3 text-sm">
           <p className="font-semibold">{user.name}</p>
           <p className="text-steel break-all">{user.email}</p>
+          {user.demo_mode && isAdmin && <DemoResetControl onSuccess={handleDemoReset} />}
           <button className="mt-2 underline text-steel hover:text-ink cursor-pointer" onClick={() => logout.mutate()}>
             Çıkış yap
           </button>
         </div>
       </aside>
       <main className="min-w-0">
+        {resetNotice && (
+          <div
+            role="status"
+            className="mx-5 lg:mx-10 mt-6 flex items-center justify-between gap-4 rounded-md border border-ok bg-panel px-4 py-2.5 text-sm text-ok"
+          >
+            <span>{resetNotice}</span>
+            <button
+              type="button"
+              className="underline text-steel hover:text-ink cursor-pointer shrink-0"
+              onClick={() => setResetNotice(null)}
+            >
+              Kapat
+            </button>
+          </div>
+        )}
         <Outlet />
       </main>
     </div>
