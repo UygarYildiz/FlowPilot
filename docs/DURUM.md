@@ -3,7 +3,7 @@
 > Her çalışma oturumunun sonunda güncellenir. Bu dosya **kısa** kalır (en fazla ~60 satır).
 > Geçmiş burada birikmez: biten işler `gunluk/` ve `CHANGELOG.md`'ye gider.
 
-**Son güncelleme:** 2026-11-20 (4)
+**Son güncelleme:** 2026-11-26
 **Aktif sürüm:** v1 — Çekirdek + Procurement ([kapsam](surumler/v1.md))
 **Aşama:** M0–M5 bitti. M5: Procurement Agent beş intent (ADR-015 `new_quote`; ADR-016 `price_update`,
 `order_status_inquiry`, `supplier_complaint`, `purchase_request`). M6 1. parça sürüyor: işleyici (ADR-017) yazıldı,
@@ -33,12 +33,27 @@ Denenip bırakılanlar: "belirsiz" eşiğini gevşetmek, `typed-v3` (asıl + ek 
 ## Sıradaki adım
 Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendiliğinden çalışmalı ("mail gelince tetiklensin").
 1. **Yapıldı:** `flowpilot worker` (ADR-017): açık IMAP bağlantısı, IDLE ile anında tetiklenme (yoksa 60 sn yoklama),
-   tur = içeri al → sınıflandır → ajanlar; `flowpilot latency` (kriter 10). Sahte IMAP ile testli; gerçek sunucu yok.
-2. **Kullanıcı:** ayrı test Gmail hesabı (2 adımlı doğrulama + uygulama şifresi), `backend/.env`:
-   `FLOWPILOT_IMAP_HOST=imap.gmail.com`, `_USER`, `_PASSWORD`. Kendi kutusu değil (ADR-009: ücretsiz Gemini'ye kurgusal veri).
-3. Canlı deneme: `uv run flowpilot worker` açıkken kullanıcı kendi hesabından seed'deki kurgusal e-postaları
-   (ekliler dahil) gönderir; panelde izlenir; `flowpilot latency` ile p95 ölçülür. IDLE'ın Gmail'de gerçekten
-   tetiklendiği ve SSL soketinde `select` beklemesinin çalıştığı burada doğrulanmalı.
+   tur = içeri al → sınıflandır → ajanlar; `flowpilot latency` (kriter 10). Varsayılan: kutudaki mevcut e-postalara
+   dokunmaz, yalnızca bağlandıktan sonra gelenler (UIDNEXT); geçmiş için `--since-days N`.
+2. **Yapıldı:** test Gmail kutusu `.env`'de; giriş ve IDLE çalışıyor. Kutuda önceden 208 e-posta vardı (içeriğine
+   bakılmadı) → mevcutlara dokunmama varsayılanı bu yüzden eklendi (gerçek posta Gemini'ye gitmesin).
+3. **Canlı deneme bitti (4 e-posta, gerçek Gmail).** Gelişten karara / öneriye:
+   teklif (PDF) 37 / 40 sn, SubQ %98 → kaydet + taslak · şikâyet 38 / 86 sn, SubQ %98 → yanıt taslağı (kayıt yok,
+   uydurma yok; ajan turu 48,8 sn) · iç talep 349 sn, SubQ %65 → Gemini 503 (Google aşırı yük, ~4 dk yeniden deneme)
+   → SubQ'ya düştü → `needs_review`, öneri yok · ödeme bildirimi 302 sn, SubQ %100 Finans (iç talebin arkasında bekledi).
+   **Bulgu 2:** Gemini'nin yeniden denemeleri (dakikalarca) işleyicinin turunu bloke ediyor; kademe ikinci motor
+   erişilemezse e-postayı insana gönderiyor (güvenli ama otomasyon kaybı). Öneri: işleyicide yeniden deneme süresine
+   üst sınır; ikinci motor erişilemezse e-posta `received` kalsın, sonraki turda yeniden denensin, N denemeden sonra insan.
+   **Bulgu:** aynı teklif (TK-2611-07) dev DB'de zaten kayıtlıyken ajan yeniden `record_quote` önerdi; tekrar teklif
+   tespiti yok (aynı tedarikçi + teklif no). Düzeltilmeli (Satın Alma ajanı; çekirdeğe dokunmadan).
+   **Gece kesintisi:** IMAP kopmalarında işleyici yeniden bağlandı; sonra DB bağlantısı kopunca çöktü. Düzeltildi:
+   `pool_pre_ping`, işleyici DB hatasında bekleyip yeniden dener, kaldığı yer `mailbox_cursor` tablosunda
+   (göç `5542274f50cf`), UID ancak e-posta işlenince ilerler.
+   **2026-11-25:** yeniden başlatmada konum 209'dan devam etti, kapalıyken gelen 1 e-postayı işledi (çalışıyor).
+   Ama bu **gerçek** bir e-postaydı (Instagram doğrulama): test kutusu kişisel kullanılan bir hesap. SubQ gördü
+   (Gemini çağrılmadı), `needs_review`. Öneri: Gmail'de `adres+flowpilot@gmail.com` → "FlowPilot" etiketi filtresi,
+   `FLOWPILOT_IMAP_FOLDER=FlowPilot`; işleyici yalnızca o etiketi izler. Kullanıcı kararı bekleniyor; dev DB'deki
+   bu e-posta kullanıcı onayıyla silinmeli.
 4. Sonra: panelde posta kutusu durumu (bağlı mı, son kontrol)? Demo hesabı, "demo verisini sıfırla", paneli
    FastAPI'den sunma, README/GIF, CHANGELOG `v1.0.0`, yayın (Render: web + worker).
 5. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
@@ -58,7 +73,15 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
 - Kullanıcıya her oturum sonunda `ILERLEME.md` sade dille güncellenir (ADR-011); Stop/pre-commit kontrolü ister.
 - Gemini ücretsiz katmanına yalnızca kurgusal veri gönderilir (ADR-009). `.env` gitignore'da.
 - Docker Desktop kapanınca DB testleri atlanır (yerelde); `docker compose up -d` gerekir. DB `localhost:5433`.
-- IMAP adaptörü ve işleyici yalnızca sahte sunucuyla test edildi.
+  Bilgisayar yeniden başlayınca Docker açılmıyor → panel girişi "sunucu hatası" (2026-11-25). İşleyici de yeniden başlatılmalı.
+- IMAP: Gmail'e giriş ve IDLE gerçek sunucuda doğrulandı; e-postanın uçtan uca işlenmesi henüz gerçek kutuda görülmedi.
+- Commit edilmemiş: mevcutlara dokunmama, kaldığı yerden devam, DB kesintisine dayanıklılık (göç `5542274f50cf`,
+  dev DB'ye uygulandı) + Neon incelemesinden 4 düzeltme. 142 test geçiyor. Neon doğruladı (2. tur, ✅); commit bekliyor.
+- Neon önerisi (sonraya): ayrıştırılamayan e-posta şimdi yalnızca raporlanıp atlanıyor. `rfc822.py` `part.get_content()`
+  bilinmeyen karakter setinde `LookupError` verir → `errors="replace"` yedeği; yine olmazsa ham .eml ekli `needs_review`.
+- **Ekip masası (2026-11-26):** `ekip/` (Neon = Antigravity ajanı, yalnızca inceler/raporlar; `.git/info/exclude`'da,
+  depoya girmez). `python ~/.claude/skills/antigravity-ekip/ekip.py durum`. Neon `.env`'i ve DB'deki e-posta
+  içeriklerini okumaz (PROTOKOL §2).
 - Geliştirme DB'si (2026-11-20): göç `b3e23afd5d95` uygulandı. M4'teki geçici deneme ajanının çalışması ve 3 önerisi
   silindi (denetim olayları duruyor); gerçek ajan çalıştı: Anadolu ve Özkan teklifleri + SAT-2026-031 taslağı onaylı.
   2. parça: göç `b7f029c4be61`; 4 boş `agent_run` silinip ajan yeniden çalıştı; şikâyet yanıtı onaylı, diğer

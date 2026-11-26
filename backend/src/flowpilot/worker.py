@@ -3,25 +3,29 @@
 Her turda: yeni e-postaları içeri al → bekleyenleri sınıflandır → açık rotalarda ajanları çalıştır.
 Sonra posta kutusunda yeni e-posta bekler (IDLE; yoksa yoklama). Bekleme süresi dolunca da bir tur
 atılır: model geçici olarak erişilemediği için `received` kalan e-postalar böylece yeniden denenir.
-Bağlantı koparsa artan aralıklarla yeniden bağlanır.
+Posta kutusu ya da veritabanı bağlantısı koparsa artan aralıklarla yeniden dener; kaldığı yer
+veritabanında saklandığı için yeniden başlatılınca kapalıyken gelen e-postaları da işler.
 """
 
 import imaplib
 import logging
 import time
 from collections.abc import Callable
-from contextlib import AbstractContextManager
+from contextlib import AbstractContextManager, closing
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from flowpilot.core.agent_runner import AgentReport, run_pending_agents
 from flowpilot.core.decision.engine import Classifier
 from flowpilot.core.decision.runner import ClassifyReport, classify_pending
-from flowpilot.core.ingestion.runner import RunReport, run_source
+from flowpilot.core.ingestion.runner import RunReport
+from flowpilot.core.ingestion.service import ingest
 from flowpilot.core.ingestion.sources.imap import ImapError, ImapMailbox
-from flowpilot.core.models import Email
+from flowpilot.core.models import Email, MailboxCursor
 from flowpilot.core.registry import DepartmentRegistry
 from flowpilot.core.storage import AttachmentStorage
 
@@ -60,6 +64,50 @@ def known_message_ids(session_scope: SessionScope) -> Callable[[str], bool]:
     return is_known
 
 
+def cursor_store(
+    session_scope: SessionScope, key: str
+) -> tuple[Callable[[], tuple[str, int] | None], Callable[[str, int], None]]:
+    """Posta kutusunda kalınan yeri `mailbox_cursor` tablosunda saklar."""
+
+    def load() -> tuple[str, int] | None:
+        with session_scope() as session:
+            row = session.get(MailboxCursor, key)
+            return (row.uidvalidity, row.last_uid) if row else None
+
+    def save(uidvalidity: str, last_uid: int) -> None:
+        with session_scope() as session:
+            row = session.get(MailboxCursor, key)
+            if row is None:
+                row = MailboxCursor(key=key, uidvalidity=uidvalidity, last_uid=last_uid)
+                session.add(row)
+            row.uidvalidity, row.last_uid, row.updated_at = uidvalidity, last_uid, datetime.now(UTC)
+
+    return load, save
+
+
+def ingest_new(
+    mailbox: ImapMailbox, session_scope: SessionScope, storage: AttachmentStorage
+) -> RunReport:
+    """Yeni e-postaları kaydeder. Veritabanı erişilemezse durur; o e-posta sonraki turda gelir."""
+    report = RunReport()
+    with closing(mailbox.fetch()) as emails:
+        for incoming in emails:
+            try:
+                with session_scope() as session:
+                    result = ingest(session, storage, incoming, source=mailbox.name)
+            except OperationalError:
+                raise
+            except Exception as exc:  # bozuk e-posta: kaydet ve geç, diğerlerini engellemesin
+                report.failed.append(f"{incoming.message_id or incoming.subject}: {exc}")
+                continue
+            if result.created:
+                report.created += 1
+            else:
+                report.duplicates += 1
+    report.failed.extend(mailbox.skipped)
+    return report
+
+
 def run_cycle(
     mailbox: ImapMailbox,
     *,
@@ -69,10 +117,10 @@ def run_cycle(
     registry: DepartmentRegistry,
 ) -> CycleReport:
     started = time.monotonic()
-    ingest = run_source(mailbox, session_scope, storage)
+    ingested = ingest_new(mailbox, session_scope, storage)
     classify = classify_pending(session_scope, classifier=classifier)
     agents = run_pending_agents(session_scope, registry=registry)
-    return CycleReport(ingest, classify, agents, time.monotonic() - started)
+    return CycleReport(ingested, classify, agents, time.monotonic() - started)
 
 
 def _log_cycle(report: CycleReport) -> None:
@@ -127,6 +175,14 @@ def run_worker(
                 break
             if mailbox.wait(idle_seconds, poll_seconds=poll_seconds):
                 log.info("Yeni e-posta geldi")
+        except OperationalError as exc:
+            reason = str(exc.orig or exc).splitlines()[0]
+            log.warning(
+                "Veritabanına ulaşılamıyor: %s · %.0f sn sonra yeniden denenecek", reason, backoff
+            )
+            mailbox.close()
+            sleep(backoff)
+            backoff = min(backoff * 2, 300.0)
         except (ImapError, imaplib.IMAP4.error, OSError) as exc:
             log.warning(
                 "Posta kutusu bağlantısı: %s · %.0f sn sonra yeniden denenecek", exc, backoff

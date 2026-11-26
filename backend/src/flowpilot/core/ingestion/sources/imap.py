@@ -8,7 +8,7 @@ import contextlib
 import imaplib
 import select
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
 from datetime import UTC, datetime, timedelta
 from email.parser import BytesHeaderParser
 from typing import Any
@@ -97,8 +97,12 @@ class ImapMailbox:
     """Sürekli açık IMAP bağlantısı (ADR-017): yeni e-postaları getirir, gelişlerini bekler.
 
     Salt-okunur (`readonly` SELECT, `BODY.PEEK`): posta kutusunda hiçbir şey değişmez.
-    İlk çağrıda son `since_days` günü tarar; daha önce kaydedilmiş e-postaları (`is_known`)
-    yalnızca başlığını indirerek atlar. Sonra yalnızca son görülen UID'den büyükleri getirir.
+    `since_days` verilirse ilk çağrıda son o kadar günü tarar; daha önce kaydedilmiş e-postaları
+    (`is_known`) yalnızca başlığını indirerek atlar. Verilmezse (varsayılan) kutudaki mevcut
+    e-postalara dokunmaz, yalnızca bağlandıktan sonra gelenleri işler. Sonra yalnızca son görülen
+    UID'den büyükleri getirir. `load_cursor`/`save_cursor` verilirse kaldığı yeri (UIDVALIDITY + son
+    UID) saklar; yeniden başlayınca kapalıyken gelenler de işlenir. Bir e-postanın UID'i ancak
+    tüketici onu işleyip bir sonrakini isteyince ilerler: işlenirken hata olursa e-posta kaybolmaz.
     Sunucu IDLE destekliyorsa `wait` yeni e-posta gelince hemen döner; yoksa bekleyip yoklar.
     """
 
@@ -112,8 +116,10 @@ class ImapMailbox:
         password: str,
         port: int = 993,
         folder: str = "INBOX",
-        since_days: int = 7,
+        since_days: int | None = None,
         is_known: Callable[[str], bool] = lambda message_id: False,
+        load_cursor: Callable[[], tuple[str, int] | None] | None = None,
+        save_cursor: Callable[[str, int], None] | None = None,
         connect: Callable[[str, int], Any] | None = None,
         readable: Callable[[Any, float], bool] = _select_readable,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
@@ -123,10 +129,15 @@ class ImapMailbox:
         self._folder = folder
         self._since_days = since_days
         self._is_known = is_known
+        self._load_cursor = load_cursor
+        self._save_cursor = save_cursor
         self._connect = connect or imaplib.IMAP4_SSL
         self._readable = readable
         self._now = now
         self._conn: Any = None
+        # Son fetch'te ayrıştırılamayıp atlanan e-postalar (UID: hata). Zehirli e-posta her turda
+        # yeniden denenmesin diye UID yine ilerler; tüketici bunları raporlar.
+        self.skipped: list[str] = []
         self._uidvalidity: bytes | None = None
         self.last_uid: int | None = None
 
@@ -153,6 +164,37 @@ class ImapMailbox:
         if uidvalidity != self._uidvalidity:
             # Posta kutusu yeniden numaralandı (ya da ilk bağlantı): baştan tara.
             self._uidvalidity, self.last_uid = uidvalidity, None
+            try:
+                stored = self._load_cursor() if self._load_cursor else None
+                if stored is not None and stored[0] == self._validity_text:
+                    self.last_uid = stored[1]  # kaldığı yerden devam
+                elif self._since_days is None:
+                    # Geçmişe dokunma: bundan sonra gelenler, şu anki en büyük UID'den büyükler.
+                    self._advance(self._current_max_uid(conn))
+            except Exception:
+                # Konum okunamadı/yazılamadı (ör. veritabanı kapalı): yarım durum kalmasın,
+                # bir sonraki open() konumu yeniden yüklesin.
+                self._uidvalidity, self.last_uid = None, None
+                self.close()
+                raise
+
+    @property
+    def _validity_text(self) -> str:
+        value = self._uidvalidity
+        return value.decode() if isinstance(value, bytes) else str(value or "")
+
+    def _advance(self, uid: int) -> None:
+        self.last_uid = uid
+        if self._save_cursor is not None:
+            self._save_cursor(self._validity_text, uid)
+
+    @staticmethod
+    def _current_max_uid(conn: Any) -> int:
+        _, data = conn.response("UIDNEXT")
+        if data and data[0]:
+            return int(data[0]) - 1
+        uids = _uid_list(ImapSource._check(conn.uid("SEARCH", "ALL"), "SEARCH"))
+        return uids[-1] if uids else 0
 
     def close(self) -> None:
         conn, self._conn = self._conn, None
@@ -160,15 +202,21 @@ class ImapMailbox:
             with contextlib.suppress(Exception):
                 conn.logout()
 
-    def fetch(self) -> Iterator[IncomingEmail]:
+    def fetch(self) -> Generator[IncomingEmail]:
         """Yeni e-postalar (EmailSource). Bağlantı kapalıysa açar."""
         if self._conn is None:
             self.open()
         conn: Any = self._conn
+        self.skipped = []
         last_uid = self.last_uid
+        if last_uid is None and self._since_days is None:
+            # Geçmişe dokunmama modunda konum hiç belirlenmemiş olamaz; yine de taramak yerine
+            # şu anki sondan başla.
+            self._advance(self._current_max_uid(conn))
+            last_uid = self.last_uid
         initial = last_uid is None
         if last_uid is None:
-            since = imap_date(self._now() - timedelta(days=self._since_days))
+            since = imap_date(self._now() - timedelta(days=self._since_days or 0))
             uids = _uid_list(ImapSource._check(conn.uid("SEARCH", "SINCE", since), "SEARCH"))
         else:
             criteria = f"{last_uid + 1}:*"
@@ -176,17 +224,25 @@ class ImapMailbox:
             # "n:*" kutudaki son e-postayı her zaman döndürür; gerçekten yeni olanları tut.
             uids = [u for u in _uid_list(found) if u > last_uid]
         if initial and not uids:
-            self.last_uid = 0
+            # Son N günde e-posta yok: daha eskilere dokunma, şu anki sondan devam et.
+            self._advance(self._current_max_uid(conn))
         for uid in uids:
             key = str(uid).encode()
             if initial and self._already_known(conn, key):
-                self.last_uid = uid
+                self._advance(uid)
                 continue
             parts = ImapSource._check(conn.uid("FETCH", key, "(BODY.PEEK[])"), "FETCH")
             raw = _payload(parts)
-            self.last_uid = uid
+            incoming: IncomingEmail | None = None
             if raw is not None:
-                yield parse_rfc822(raw)
+                try:
+                    incoming = parse_rfc822(raw)
+                except Exception as exc:  # bozuk e-posta: diğerlerini durdurmasın
+                    self.skipped.append(f"UID {uid}: ayrıştırılamadı: {exc}")
+            if incoming is not None:
+                yield incoming
+            # Buraya ancak tüketici bir sonrakini isteyince gelinir: işlenemeyen e-posta atlanmaz.
+            self._advance(uid)
 
     def _already_known(self, conn: Any, key: bytes) -> bool:
         spec = "(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])"
@@ -210,13 +266,18 @@ class ImapMailbox:
         conn = self._conn
         tag = conn._new_tag()
         conn.send(tag + b" IDLE\r\n")
-        line = conn.readline()
-        if not line.startswith(b"+"):
-            raise ImapError(f"IMAP IDLE reddedildi: {line!r}")
         signalled = False
+        # Sunucu "+ idling"den önce bekleyen etiketsiz satırlar (ör. "* 5 EXISTS") gönderebilir.
+        while not (line := conn.readline()).startswith(b"+"):
+            if not line:
+                raise ImapError("IMAP bağlantısı kapandı")
+            if line.startswith(tag):
+                raise ImapError(f"IMAP IDLE reddedildi: {line!r}")
+            if b"EXISTS" in line.upper():
+                signalled = True
         deadline = time.monotonic() + timeout
         try:
-            while (left := deadline - time.monotonic()) > 0:
+            while not signalled and (left := deadline - time.monotonic()) > 0:
                 if not self._readable(conn.sock, left):
                     break
                 line = conn.readline()

@@ -283,3 +283,14 @@ class AuditEvent(Base):
     data: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
 
     __table_args__ = (Index("ix_audit_event_entity", "entity_type", "entity_id"),)
+
+
+class MailboxCursor(Base):
+    """İşleyicinin posta kutusunda kaldığı yer (ADR-017); yeniden başlayınca buradan devam eder."""
+
+    __tablename__ = "mailbox_cursor"
+
+    key: Mapped[str] = mapped_column(String(512), primary_key=True)  # sunucu/kullanıcı/klasör
+    uidvalidity: Mapped[str] = mapped_column(String(64))
+    last_uid: Mapped[int] = mapped_column(BigInteger)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

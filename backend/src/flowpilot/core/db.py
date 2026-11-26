@@ -14,7 +14,8 @@ class Base(DeclarativeBase):
 
 @lru_cache
 def get_engine() -> Engine:
-    return create_engine(get_settings().database_url)
+    # pre_ping: uyku/ağ kesintisinden sonra havuzdaki kopmuş bağlantı kullanılmasın.
+    return create_engine(get_settings().database_url, pool_pre_ping=True)
 
 
 @contextmanager

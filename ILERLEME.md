@@ -146,17 +146,49 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
 (Daha eski çalışmalar: `docs/gunluk/`.)
 
 ## Şu an
-**M6, 1. parça:** sistemin gerçek bir posta kutusuyla kendi başına çalışması. İşleyici yazıldı ve testlerden
-geçti; gerçek Gmail kutusuyla deneme senin hesabını bekliyor.
+**M6, 1. parça — gerçek Gmail denemesi sürüyor.**
 
-Bilgisayarındaki deneme verisinde seni bekleyen üç öneri hâlâ duruyor (menüde "Onay bekleyenler").
+- **İlk gerçek e-posta baştan sona işlendi:** gönderdiğin PDF'li teklif kimse komut çalıştırmadan Satın Alma'ya
+  gitti, ajan "teklifi kaydet" ve "satın alma taslağı" önerdi. E-postayı göndermenden önerinin panelde
+  belirmesine **40 saniye** geçti (hedef 60'ın altı ✅). Bunun ~35 saniyesi Gmail'in e-postayı teslim etmesi;
+  sistemin kendi işi 4,6 saniye.
+- **Gece bir sorun çıktı ve düzelttim:** bilgisayar uyuyup internet gidip gelince işleyici Gmail'e kendisi
+  yeniden bağlandı, ama veritabanı bağlantısı da kopunca kapandı. Artık veritabanı kopunca bekleyip yeniden
+  deniyor ve posta kutusunda kaldığı yeri not ediyor: kapalıyken gelen e-postaları açılınca işliyor, hiçbir
+  e-posta kaybolmuyor.
+- **25 Kasım — giriş hatası:** bilgisayar yeniden başlayınca veritabanı (Docker) açılmamıştı; panel bu yüzden
+  "sunucu hatası" veriyordu. Açtım, giriş çalışıyor. İşleyiciyi de yeniden açtım: kaldığı yerden devam etti ve
+  kapalıyken gelen e-postayı kaçırmadı.
+- **Dikkat:** kapalıyken gelen o e-posta gerçek bir e-postaydı (Instagram'dan). Test hesabı başka işlerde de
+  kullanılıyor demek. Sistem onu doğru şekilde "insan baksın"a ayırdı ve Gemini'ye gitmedi, ama gerçek e-postaların
+  hiç işlenmemesi için işleyicinin yalnızca ayrı bir Gmail etiketini ("FlowPilot") izlemesini öneriyorum.
+- **Gerçek deneme bitti — 4 e-postanın sonucu:**
+
+  | E-posta | Nereye gitti | Ne hazırlandı | Gelişten hazır olmaya |
+  |---|---|---|---|
+  | Teklif (PDF ekli) | Satın Alma ✅ | teklifi kaydet + satın alma taslağı | 40 sn ✅ |
+  | Tedarikçi şikâyeti | Satın Alma ✅ | yanıt taslağı (uydurma yok) | 86 sn ⚠️ |
+  | Hat 3 malzeme talebi | "İnsan baksın" ⚠️ | — | 6 dk ⚠️ |
+  | Ödeme bildirimi | Finans ✅ | (Finans'ın ajanı yok) | 5 dk ⚠️ |
+
+  Malzeme talebinde ucuz model emin değildi (%65); güçlü modele (Gemini) sormak istedi ama Google'ın sunucusu o an
+  aşırı yüklüydü ve 4 dakika boyunca "şu an hizmet veremiyorum" dedi. Sistem tahmin yürütmedi, e-postayı insana
+  bıraktı: doğru ve güvenli, ama otomatik değil. Bu bekleme sırasında ödeme bildirimi de sırada bekledi.
+  Panelde "İnsan baksın"dan malzeme talebini Satın Alma'ya yönlendirirsen ajan bir sonraki turda talebi hazırlar.
+- **26 Kasım — ikinci göz:** Neon adında ikinci bir yapay zekâ (Google Antigravity) artık yazdığım kodu
+  inceliyor. İlk incelemede, otomatik testlerin kaçırdığı iki ciddi hata buldu: bazı kesinti durumlarında
+  işleyici kapalıyken gelen e-postaları atlayabiliyor ya da tersine kutudaki eski e-postaların hepsini
+  indirebiliyordu. İkisini ve iki küçük sorunu daha düzelttim, her biri için test ekledim. Neon
+  düzeltmeleri kontrol etti ve onayladı. Neon yalnızca okuyup rapor yazıyor; kodu ve şifrelerin olduğu ayar dosyasını
+  değiştiremez/okuyamaz.
+- **Fark ettiğim bir eksik:** aynı teklif ikinci kez gelince ajan bunu fark etmeden yeniden "kaydet" öneriyor.
+  Denemeden sonra düzelteceğim; o öneriyi şimdilik onaylama.
 
 ## Sırada ne var?
-1. **Gerçek deneme:** sen test Gmail hesabını bağlarsın, işleyiciyi açarız, kendi hesabından ona kurgusal
-   Atlas e-postaları (ekli teklifler dahil) gönderirsin; birkaç saniye içinde panelde görünmeleri gerekir.
-   "Gelişten öneriye 60 saniyenin altında" hedefini burada ölçeceğiz.
-2. Sonra: demo hesabı, "demo verisini sıfırla", README ve tanıtım, internete koyma (M6'nın geri kalanı).
-3. **Sonraya not:** panelden "posta kutunu bağla" (her şirket kendi kutusunu bağlasın) v1'de yok: bu, şifreleri
+1. **Gerçek denemeyi bitirmek:** kalan üç kurgusal e-posta (şikâyet, iç talep, ödeme bildirimi).
+2. **Aynı teklifin ikinci kez kaydedilmesini önlemek.**
+3. Sonra: demo hesabı, "demo verisini sıfırla", README ve tanıtım, internete koyma (M6'nın geri kalanı).
+4. **Sonraya not:** panelden "posta kutunu bağla" (her şirket kendi kutusunu bağlasın) v1'de yok: bu, şifreleri
    güvenle saklamayı ve birden çok şirketi ayırmayı gerektiriyor. v1'de kutu ayar dosyasından bağlanıyor.
 
 ## Senden beklenenler

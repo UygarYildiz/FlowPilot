@@ -139,9 +139,10 @@ def _worker(args: argparse.Namespace, settings: Settings, parser: argparse.Argum
     import logging
 
     from flowpilot.core.ingestion.sources.imap import ImapMailbox
-    from flowpilot.worker import known_message_ids, run_worker
+    from flowpilot.worker import cursor_store, known_message_ids, run_worker
 
     logging.basicConfig(
+        stream=sys.stdout,  # main() stdout'u UTF-8 yapar; stderr Windows'ta Türkçeyi bozar
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s %(message)s",
         datefmt="%H:%M:%S",
@@ -149,6 +150,8 @@ def _worker(args: argparse.Namespace, settings: Settings, parser: argparse.Argum
     for noisy in ("httpx", "httpcore", "google_genai"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
     _require_imap(settings, parser)
+    key = f"{settings.imap_user}@{settings.imap_host}/{settings.imap_folder}"
+    load_cursor, save_cursor = cursor_store(session_scope, key)
     mailbox = ImapMailbox(
         host=settings.imap_host,
         port=settings.imap_port,
@@ -157,14 +160,18 @@ def _worker(args: argparse.Namespace, settings: Settings, parser: argparse.Argum
         folder=settings.imap_folder,
         since_days=args.since_days,
         is_known=known_message_ids(session_scope),
+        # --since-days: kayıtlı konumu yok say, geçmişi tara (kayıtlılar başlıkla atlanır).
+        load_cursor=None if args.since_days else load_cursor,
+        save_cursor=save_cursor,
     )
     registry = get_registry()
     classifier = build_classifier(settings, registry)
+    scope = f"son {args.since_days} gün" if args.since_days else "yalnızca bundan sonra gelenler"
     logging.getLogger("flowpilot.worker").info(
-        "İşleyici başladı · %s · %s/%s · model %s (durdurmak için Ctrl+C)",
-        settings.imap_user,
+        "İşleyici başladı · %s/%s · %s · model %s (durdurmak için Ctrl+C)",
         settings.imap_host,
         settings.imap_folder,
+        scope,
         classifier.model_name,
     )
     try:
@@ -278,7 +285,12 @@ def main(argv: list[str] | None = None) -> int:
     users_commands.add_parser("demo", help="Demo kullanıcılarını oluştur/güncelle")
 
     worker = commands.add_parser("worker", help="Posta kutusunu izle; gelen e-postayı işle")
-    worker.add_argument("--since-days", type=int, default=7, help="İlk taramada kaç gün geriye")
+    worker.add_argument(
+        "--since-days",
+        type=int,
+        default=None,
+        help="Kutudaki son N günü de işle (varsayılan: yalnızca bundan sonra gelenler)",
+    )
     worker.add_argument("-v", "--verbose", action="store_true")
 
     latency_parser = commands.add_parser("latency", help="Gelişten öneriye süre (kriter 10)")

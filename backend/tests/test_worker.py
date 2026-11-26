@@ -8,16 +8,17 @@ from typing import Any
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 from test_decision_engine import ScriptedLLM, _decision, route
 from test_proposals import Applier, ScriptedAgent, make_department, make_registry, note
 
 from flowpilot.core.decision.engine import LLMClassifier
 from flowpilot.core.ingestion.sources.imap import ImapError, ImapMailbox
-from flowpilot.core.models import Email, EmailStatus, Proposal
+from flowpilot.core.models import Email, EmailStatus, MailboxCursor, Proposal
 from flowpilot.core.storage import MemoryStorage
 from flowpilot.evals.latency import collect, percentile
-from flowpilot.worker import known_message_ids, run_cycle, run_worker
+from flowpilot.worker import cursor_store, known_message_ids, run_cycle, run_worker
 
 NOW = datetime(2026, 11, 20, 12, 0, tzinfo=UTC)
 
@@ -54,6 +55,8 @@ class FakeConn:
         return "OK", [str(len(self.messages)).encode()]
 
     def response(self, code: str) -> tuple[str, list[bytes | None]]:
+        if code == "UIDNEXT":
+            return code, [str(max(self.messages, default=0) + 1).encode()]
         return code, [self.validity]
 
     def uid(self, command: str, *args: Any) -> tuple[str, list[Any]]:
@@ -89,6 +92,7 @@ class FakeConn:
 
 
 def _mailbox(conn: FakeConn, **kwargs: Any) -> ImapMailbox:
+    kwargs.setdefault("since_days", 7)
     return ImapMailbox(
         host="imap.example",
         user="u",
@@ -122,6 +126,135 @@ def test_first_scan_skips_known_by_header_then_fetches_only_new_uids() -> None:
     conn.messages[13] = _raw(3)
     assert [e.subject for e in mailbox.fetch()] == ["Teklif 3"]
     assert _fetches(conn) == ["(BODY.PEEK[])"]  # yeni e-postada başlık ön kontrolü yok
+
+
+def test_default_leaves_existing_mail_alone_and_takes_only_new() -> None:
+    conn = FakeConn({11: _raw(1), 12: _raw(2)})
+    mailbox = _mailbox(conn, since_days=None)
+
+    assert list(mailbox.fetch()) == [] and mailbox.last_uid == 12
+    assert _fetches(conn) == []  # mevcut e-postaların ne başlığı ne gövdesi indirilir
+
+    conn.messages[13] = _raw(3)
+    assert [e.subject for e in mailbox.fetch()] == ["Teklif 3"]
+
+
+class MemoryCursor:
+    def __init__(self) -> None:
+        self.value: tuple[str, int] | None = None
+
+    def load(self) -> tuple[str, int] | None:
+        return self.value
+
+    def save(self, uidvalidity: str, last_uid: int) -> None:
+        self.value = (uidvalidity, last_uid)
+
+
+def test_restart_resumes_from_saved_position_and_takes_mail_that_came_while_down() -> None:
+    conn = FakeConn({11: _raw(1), 12: _raw(2)})
+    cursor = MemoryCursor()
+    first = _mailbox(conn, since_days=None, load_cursor=cursor.load, save_cursor=cursor.save)
+    assert list(first.fetch()) == [] and cursor.value == ("1", 12)
+    first.close()
+
+    conn.messages[13] = _raw(3)  # işleyici kapalıyken geldi
+    conn.messages[14] = _raw(4)
+    second = _mailbox(conn, since_days=None, load_cursor=cursor.load, save_cursor=cursor.save)
+    assert [e.subject for e in second.fetch()] == ["Teklif 3", "Teklif 4"]
+    assert cursor.value == ("1", 14)
+
+
+def test_saved_position_from_another_uidvalidity_is_ignored() -> None:
+    cursor = MemoryCursor()
+    cursor.value = ("eski", 3)
+    conn = FakeConn({11: _raw(1)})
+    mailbox = _mailbox(conn, since_days=None, load_cursor=cursor.load, save_cursor=cursor.save)
+    assert list(mailbox.fetch()) == [] and cursor.value == ("1", 11)
+
+
+def test_email_is_not_skipped_when_processing_it_fails() -> None:
+    conn = FakeConn({1: _raw(1), 2: _raw(2)})
+    mailbox = _mailbox(conn)
+    emails = mailbox.fetch()
+    assert next(emails).subject == "Teklif 1"
+    emails.close()  # tüketici e-postayı işlerken hata aldı ve durdu
+    assert mailbox.last_uid is None or mailbox.last_uid < 1
+    assert [e.subject for e in mailbox.fetch()] == ["Teklif 1", "Teklif 2"]
+
+
+def test_cursor_load_failure_on_open_is_retried_on_next_open() -> None:
+    conn = FakeConn({11: _raw(1)})
+    cursor = MemoryCursor()
+    cursor.value = ("1", 11)
+    attempts = {"n": 0}
+
+    def flaky_load() -> tuple[str, int] | None:
+        attempts["n"] += 1
+        if attempts["n"] == 1:
+            raise OperationalError("SELECT", {}, Exception("veritabanı kapalı"))
+        return cursor.load()
+
+    mailbox = _mailbox(conn, since_days=None, load_cursor=flaky_load, save_cursor=cursor.save)
+    with pytest.raises(OperationalError):
+        mailbox.open()
+    assert not mailbox.is_open
+
+    conn.messages[12] = _raw(2)  # kesinti sırasında geldi
+    assert [e.subject for e in mailbox.fetch()] == ["Teklif 2"]  # kayıtlı konumdan devam
+    assert conn.commands.count(("SEARCH", "SINCE", "20-Nov-2026")) == 0
+
+
+def test_since_days_with_no_recent_mail_does_not_open_up_old_mail() -> None:
+    old = _raw(1)
+    conn = FakeConn({1: old, 2: _raw(2)})
+    real_uid = conn.uid
+
+    def uid(command: str, *args: Any) -> tuple[str, list[Any]]:
+        if command == "SEARCH" and args[0] == "SINCE":
+            return "OK", [b""]  # son 7 günde e-posta yok
+        return real_uid(command, *args)
+
+    conn.uid = uid  # type: ignore[method-assign]
+    mailbox = _mailbox(conn, since_days=7)
+    assert list(mailbox.fetch()) == [] and mailbox.last_uid == 2
+    assert list(mailbox.fetch()) == []  # ikinci turda "1:*" eski postaları getirmez
+    conn.messages[3] = _raw(3)
+    assert [e.subject for e in mailbox.fetch()] == ["Teklif 3"]
+
+
+def test_unparseable_email_is_reported_and_skipped(monkeypatch: pytest.MonkeyPatch) -> None:
+    from flowpilot.core.ingestion.sources import imap
+
+    real_parse = imap.parse_rfc822
+
+    def parse(raw: bytes) -> Any:
+        if b"Teklif 1" in raw:
+            raise LookupError("bilinmeyen karakter seti")
+        return real_parse(raw)
+
+    monkeypatch.setattr(imap, "parse_rfc822", parse)
+    conn = FakeConn({1: _raw(1), 2: _raw(2)})
+    mailbox = _mailbox(conn)
+    assert [e.subject for e in mailbox.fetch()] == ["Teklif 2"]
+    assert len(mailbox.skipped) == 1 and "UID 1" in mailbox.skipped[0]
+    assert mailbox.last_uid == 2  # zehirli e-posta her turda yeniden denenmez
+
+
+def test_idle_handles_untagged_lines_before_continuation() -> None:
+    conn = FakeConn({})
+    mailbox = _mailbox(conn)
+    mailbox.open()
+
+    def send(data: bytes) -> None:
+        conn.sent.append(data)
+        if data.endswith(b" IDLE\r\n"):
+            conn.incoming += [b"* 3 EXISTS\r\n", b"+ idling\r\n"]
+        elif data == b"DONE\r\n":
+            conn.incoming.append(b"T1 OK IDLE terminated\r\n")
+
+    conn.send = send  # type: ignore[method-assign]
+    assert mailbox.wait(5) is True
+    assert conn.sent[-1] == b"DONE\r\n" and conn.incoming == []
 
 
 def test_empty_mailbox_then_first_email_arrives() -> None:
@@ -259,6 +392,7 @@ def test_worker_reconnects_after_connection_error(session: Session, scope: Any) 
         password="p",
         connect=connect,
         readable=lambda sock, timeout: True,  # ilk IDLE'da bağlantı kopar
+        since_days=7,
         now=lambda: NOW,
     )
     registry = make_registry(make_department(ScriptedAgent([note()]), Applier()))
@@ -280,3 +414,55 @@ def test_worker_reconnects_after_connection_error(session: Session, scope: Any) 
     )
     assert slept == [5.0] and opened[0].logged_out and opened[1].logged_out
     assert session.scalars(select(Email).where(Email.message_id == "<w7@tedarikci.example>")).one()
+
+
+def test_worker_waits_out_database_outage_without_losing_the_email(
+    session: Session, scope: Any
+) -> None:
+    conn = FakeConn({1: _raw(8)})
+    mailbox = _mailbox(conn, since_days=None)
+    mailbox.open()
+    conn.messages[2] = _raw(9)  # bağlandıktan sonra gelen e-posta
+    calls = {"n": 0}
+
+    @contextmanager
+    def flaky_scope() -> Iterator[Session]:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise OperationalError("SELECT 1", {}, Exception("bağlantı koptu"))
+        with scope() as s:
+            yield s
+
+    registry = make_registry(make_department(ScriptedAgent([note()]), Applier()))
+    llm = ScriptedLLM(_decision(route("test_dept", "note_it", 0.95)))
+    slept: list[float] = []
+
+    def should_stop() -> bool:
+        return bool(
+            session.scalars(
+                select(Email).where(Email.message_id == "<w9@tedarikci.example>")
+            ).first()
+        )
+
+    run_worker(
+        mailbox,
+        session_scope=flaky_scope,
+        storage=MemoryStorage(),
+        classifier=LLMClassifier(llm, registry, "m"),
+        registry=registry,
+        should_stop=should_stop,
+        sleep=slept.append,
+    )
+    assert slept == [5.0]  # çökmedi, bekleyip yeniden denedi
+    assert not session.scalars(
+        select(Email).where(Email.message_id == "<w8@tedarikci.example>")
+    ).first()
+
+
+def test_cursor_store_round_trip(session: Session, scope: Any) -> None:
+    load, save = cursor_store(scope, "kutu@imap.example/INBOX")
+    assert load() is None
+    save("1", 12)
+    save("1", 15)
+    assert load() == ("1", 15)
+    assert session.get(MailboxCursor, "kutu@imap.example/INBOX") is not None
