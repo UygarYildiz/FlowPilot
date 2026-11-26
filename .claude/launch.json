@@ -8,6 +8,13 @@
       "port": 8000
     },
     {
+      "name": "app",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["--directory", "backend", "run", "uvicorn", "flowpilot.main:app", "--port", "8010"],
+      "env": { "FLOWPILOT_PANEL_DIR": "../frontend/dist" },
+      "port": 8010
+    },
+    {
       "name": "api-demo",
       "runtimeExecutable": "uv",
       "runtimeArgs": ["--directory", "backend", "run", "uvicorn", "flowpilot.main:app", "--port", "8000"],

@@ -209,6 +209,11 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
   Neon tasarımı inceleyip gerçek bir hata buldu (sıfırlamadan sonraki ilk kayıt çakışacaktı), ekran kısmını da o yaptı.
   Denedik: bir öneriyi onayladım, sıfırlayınca yeniden "onay bekliyor" oldu; sıfırlama 1 saniye sürdü. Giriş sayfasındaki
   demo hesapları da artık yalnızca demoda (ve senin bilgisayarında) görünüyor.
+- **26 Kasım — yeni çalışma biçimi:** senin isteğinle kodu artık Neon yazıyor; ben görevi tanımlıyorum, yazdığını
+  okuyorum, testleri kendim çalıştırıp deniyorum, belgeleri güncelleyip kaydediyorum. İlk görev (sürüyor): panelin ve
+  sistemin internette **tek bir adresten** açılması (bugün iki ayrı program). Neon yazdı; denetimde bir sorun buldum
+  (yeni sürüm yayınlanınca açık kalmış eski sekmeler bozuk görünecekti), Neon düzeltti. Tek adreste açıp giriş yaptım,
+  gelen kutusu ve e-posta sayfaları çalıştı. Böylece internete koymanın önündeki teknik engel kalktı.
 
 ## Sırada ne var?
 1. **Ertelendi (senin kararın):** işleyici yalnızca ayrı bir Gmail etiketini ("FlowPilot") izlesin mi?

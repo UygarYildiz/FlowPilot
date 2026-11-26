@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from starlette.middleware.sessions import SessionMiddleware
 
+from flowpilot.api.panel import mount_panel
 from flowpilot.api.routes import router
 from flowpilot.config import get_settings
 
@@ -24,6 +25,9 @@ def create_app() -> FastAPI:
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "env": settings.env}
+
+    if settings.panel_dir.strip():
+        mount_panel(app, settings.panel_dir.strip())
 
     return app
 

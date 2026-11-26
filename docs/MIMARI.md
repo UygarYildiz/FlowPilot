@@ -11,6 +11,7 @@ Yığın: ADR-009. M0 (iskelet), M1 (e-posta girişi), M2 (karar), M3 (panel), M
 | Bileşen | Yer | Ne yapar |
 |---|---|---|
 | API | `main.py`, `api/` | FastAPI. `api/routes.py`: `/api/auth/*` (giriş/çıkış/me; oturumsuz `config`: `demo_mode`, `demo_accounts`), `/api/demo/reset` (ADR-022), `/api/counts`, `/api/emails` (liste: tümü / inceleme / departman, arama), `/api/emails/{id}` (ayrıntı + geçmiş), ek indirme, `correction`, `dismiss`, `/api/routes/{id}/done`, `/api/proposals/{id}/approve|reject|retry`, `/api/audit` (yönetici). Liste görünümleri: tümü / inceleme / onay (`approval`) / departman. İmzalı oturum çerezi (`SessionMiddleware`, ADR-012). Yalnızca HTTP katmanı; iş kuralları `core/workflow.py`'de. |
+| Panel sunumu | `api/panel.py` | ADR-023: `FLOWPILOT_PANEL_DIR` doluysa derlenmiş paneli `/` altında sunar (SPA geri dönüşü, `assets/` uzun önbellek, `index.html` önbelleksiz, eksik dosya ve dizin dışı 404, bilinmeyen `/api/*` JSON 404). Boşsa kapalı; geliştirmede Vite. |
 | Kullanıcılar | `core/users.py` | argon2 şifre özeti, `authenticate`, demo hesapları (`flowpilot users demo`). Roller: `admin` her şeyi görür; `department_user` yalnızca kendi departmanına yönlenmiş ve incelemede olmayan e-postaları. |
 | Panel işlemleri | `core/workflow.py` | `correct_routes` (yeni manuel karar + `Correction` + denetim), `mark_route_done` (tüm rotalar kapanınca e-posta `done`), `dismiss` (ilgisiz e-postayı kapat). |
 | Ayarlar | `backend/src/flowpilot/config.py` | `FLOWPILOT_` önekli ortam değişkenleri. |

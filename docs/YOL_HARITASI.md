@@ -18,7 +18,7 @@ Amaç: Platformun iskeleti ve ilk gerçek ajan canlıda.
 - [x] Procurement Agent: PDF/Excel tekliften veri çıkarma, karşılaştırma, satın alma taslağı — M5: `new_quote` (ADR-015), fiyat güncellemesi, yanıt taslakları (gönderilmez), iç talep (ADR-016)
 - [x] Değerlendirme seti + yönlendirme doğruluğu ölçümü — 150 e-posta; departman %96, otomatik hata %3,1, Procurement intent %100
 - [x] Çıkarma seti (30 belge) + ölçüm — alan doğruluğu %98,7, işaretsiz yanlış tutar 0 (kriter 4–5)
-- [~] CI/CD ve canlı demo (kurgusal şirket) — CI kuruldu (M0); M6 1. parça: işleyici (ADR-017), gerçek Gmail'le denendi; demo hesabı + sıfırlama (ADR-022) yapıldı; README ve yayın sırada
+- [~] CI/CD ve canlı demo (kurgusal şirket) — CI kuruldu (M0); M6 1. parça: işleyici (ADR-017), gerçek Gmail'le denendi; demo hesabı + sıfırlama (ADR-022), panel API'den tek adreste (ADR-023) yapıldı; README ve yayın sırada
 
 ## v2 — Finance
 - [ ] Finance Agent: fatura çıkarma (v1'deki belge çıkarmayı yeniden kullanır), ödeme kaydı kontrolü

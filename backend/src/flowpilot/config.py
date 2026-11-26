@@ -53,6 +53,8 @@ class Settings(BaseSettings):
     worker_retry_seconds: float = 60.0
     # İkinci görüş (Gemini) alınamayan e-posta bu kadar ertelendikten sonra insana gider.
     classify_max_deferrals: int = 3
+    # Derlenmiş panel klasörü (ör. `../frontend/dist`); boşsa panel sunulmaz (geliştirmede Vite).
+    panel_dir: str = ""
 
 
 @lru_cache

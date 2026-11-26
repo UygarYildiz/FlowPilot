@@ -68,8 +68,10 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
    onaylanan öneri sıfırlamayla `pending`e döndü, eşzamanlı ikinci istek 409. Panel görsel olarak demo API'siyle
    denenmedi (8000'de kullanıcının API'si açıktı; Vite vekili sabit 8000). Geliştirme DB'sinde `demo reset`
    çalıştırılmadı (gerçek e-postayı da siler).
-4. Sonra: panelde posta kutusu durumu (bağlı mı, son kontrol)? Demo hesabı, "demo verisini sıfırla", paneli
-   FastAPI'den sunma, README/GIF, CHANGELOG `v1.0.0`, yayın (Render: web + worker).
+4. **Yapıldı: paneli FastAPI'den sunma (ADR-023).** `FLOWPILOT_PANEL_DIR`, `api/panel.py`. Neon yazdı; Claude
+   denetledi: 179 test, ruff, pyright, lint-imports temiz; eksik dosya 404 düzeltmesi doğrulandı; `.claude/launch.json`
+   `app` (8010, `../frontend/dist`) ile tarayıcıda giriş → gelen kutusu → `/eposta/<id>` doğrudan açılış çalıştı.
+   **Sıradaki:** README/GIF, CHANGELOG `v1.0.0`, yayın (Render: web + worker), panelde posta kutusu durumu?
 5. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
 
 ## Açık sorular
@@ -91,9 +93,9 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
 - IMAP: Gmail'e giriş ve IDLE gerçek sunucuda doğrulandı; e-postanın uçtan uca işlenmesi henüz gerçek kutuda görülmedi.
 - Commit edilmemiş: mevcutlara dokunmama, kaldığı yerden devam, DB kesintisine dayanıklılık (göç `5542274f50cf`,
   dev DB'ye uygulandı) + Neon'un 4 düzeltmesi: commit b1125f1. Gemini dayanıklılığı (ADR-018) commit 458b870; tekrar teklif (ADR-019) 151 test, Neon doğruladı.
-- **Ekip masası:** `ekip/` (depoya girmez, `.git/info/exclude`). Kullanıcı kararı (2026-11-26): Neon ortak geliştirici,
-  çapraz doğrulama. Neon: `frontend/` + `backend/evals/routing/dataset.jsonl`; Claude: arka uç, belgeler, commit
-  (PROTOKOL §2). Neon `.env`'i ve DB'deki e-posta içeriklerini okumaz. `ekip.py` 2026-11-26'da sağlamlaştırıldı.
+- **Ekip masası:** `ekip/` (depoya girmez, `.git/info/exclude`). **Kullanıcı kararı (2026-11-26, şimdilik): bütün
+  geliştirme Neon'da (arka uç dahil); Claude görev verir, kodu okur, kontrolleri yeniden çalıştırır, dener; belgeler
+  ve commit Claude'da** (PROTOKOL §2 güncellendi). İkisi aynı anda `pytest` çalıştırmaz (test DB çakışır). Neon `.env`'i ve DB'deki e-posta içeriklerini okumaz. `ekip.py` 2026-11-26'da sağlamlaştırıldı.
 - Geliştirme DB'si (2026-11-20): göç `b3e23afd5d95` uygulandı. M4'teki geçici deneme ajanının çalışması ve 3 önerisi
   silindi (denetim olayları duruyor); gerçek ajan çalıştı: Anadolu ve Özkan teklifleri + SAT-2026-031 taslağı onaylı.
   2. parça: göç `b7f029c4be61`; 4 boş `agent_run` silinip ajan yeniden çalıştı; şikâyet yanıtı onaylı, diğer
