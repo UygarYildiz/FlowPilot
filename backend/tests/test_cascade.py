@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 import pytest
 
 from flowpilot.core.decision.cascade import CascadeClassifier
-from flowpilot.core.decision.engine import Classification
+from flowpilot.core.decision.engine import Classification, ClassificationDeferred
 from flowpilot.core.decision.prompt import EmailForDecision
 from flowpilot.core.decision.schema import ModelRoute
 from flowpilot.llm import LLMUnavailableError
@@ -97,10 +97,14 @@ def test_unavailable_engines_fall_back_to_the_other() -> None:
     final = cascade(LLMUnavailableError("subq kapalı"), gemini_ok)[0](EMAIL)
     assert final.decided_by == "gemini:flash" and "subq kapalı" in final.errors[0]
 
+    # İlk emin değil, ikinci yanıt vermiyor: karar ertelenir; yedek karar birincinin önerisidir.
     unsure = result(route("finance", 0.6), review=True)
-    final = cascade(unsure, LLMUnavailableError("gemini kapalı"))[0](EMAIL)
-    assert final.decided_by == "subq:snap" and final.needs_review
-    assert [r.department for r in final.routes] == ["finance"]
+    with pytest.raises(ClassificationDeferred) as deferred:
+        cascade(unsure, LLMUnavailableError("gemini kapalı"))[0](EMAIL)
+    fallback = deferred.value.fallback
+    assert fallback.decided_by == "subq:snap" and fallback.needs_review
+    assert [r.department for r in fallback.routes] == ["finance"]
+    assert "gemini kapalı" in fallback.errors[0]
 
     with pytest.raises(LLMUnavailableError):
         cascade(LLMUnavailableError("a"), LLMUnavailableError("b"))[0](EMAIL)
@@ -119,3 +123,19 @@ def test_name_and_prompt_version_describe_both_engines() -> None:
     clf = cascade(result(review=False), result(review=False))[0]
     assert clf.model_name == "cascade:subq:snap>gemini:flash"
     assert clf.prompt_version == "v>v"
+
+
+def test_second_is_not_retried_during_cooldown_then_tried_again() -> None:
+    now = [100.0]
+    unsure = result(route("finance", 0.6), review=True)
+    a, b = Stub("subq:snap", unsure), Stub("gemini:flash", LLMUnavailableError("503"))
+    clf = CascadeClassifier(first=a, second=b, second_cooldown=45, clock=lambda: now[0])
+
+    for _ in range(3):  # aynı turda üç e-posta: Gemini yalnızca bir kez beklenir
+        with pytest.raises(ClassificationDeferred):
+            clf(EMAIL)
+    assert len(b.calls) == 1
+
+    now[0] += 46  # sonraki tur
+    b.answer = result(route("finance", 0.95), review=False)
+    assert clf(EMAIL).decided_by == "gemini:flash" and len(b.calls) == 2

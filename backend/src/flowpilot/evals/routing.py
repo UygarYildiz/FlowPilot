@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from flowpilot.core.decision.engine import Classification, Classifier
+from flowpilot.core.decision.engine import Classification, ClassificationDeferred, Classifier
 from flowpilot.core.decision.prompt import AttachmentForDecision, EmailForDecision
 from flowpilot.core.ingestion.extract import extract_text
 from flowpilot.core.ingestion.sources.seed import SeedSource
@@ -194,7 +194,10 @@ def run(
     results = []
     for index, case in enumerate(cases, start=1):
         started = time.perf_counter()
-        classification = classifier(case.email)
+        try:
+            classification = classifier(case.email)
+        except ClassificationDeferred as exc:
+            classification = exc.fallback  # ölçümde erteleme yok: insana giden öneri sayılır
         result = score(case, classification)
         result.seconds = round(time.perf_counter() - started, 3)
         results.append(result)

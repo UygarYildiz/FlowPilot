@@ -181,6 +181,11 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
   indirebiliyordu. İkisini ve iki küçük sorunu daha düzelttim, her biri için test ekledim. Neon
   düzeltmeleri kontrol etti ve onayladı. Neon yalnızca okuyup rapor yazıyor; kodu ve şifrelerin olduğu ayar dosyasını
   değiştiremez/okuyamaz.
+- **26 Kasım — Google kesintisine dayanıklılık:** Gemini cevap vermediğinde sistem artık dakikalarca beklemiyor:
+  en fazla 20 saniye deniyor, olmazsa o e-postayı bir dakika sonra yeniden denemek üzere kenara koyuyor ve
+  sıradaki e-postalara geçiyor. Üç denemede de olmazsa e-posta "İnsan baksın"a gidiyor. E-postanın "Geçmiş"inde
+  "İkinci görüş alınamadı, yeniden denenecek" satırı görünüyor. Bu tasarımı yazmadan önce Neon'a inceletip
+  onaylattım; Neon'un önerisiyle "aynı anda çok e-posta varsa her biri ayrı ayrı beklemesin" kuralı da eklendi.
 - **Fark ettiğim bir eksik:** aynı teklif ikinci kez gelince ajan bunu fark etmeden yeniden "kaydet" öneriyor.
   Denemeden sonra düzelteceğim; o öneriyi şimdilik onaylama.
 

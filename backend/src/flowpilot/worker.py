@@ -42,12 +42,18 @@ class CycleReport:
     seconds: float
 
     @property
+    def needs_retry(self) -> bool:
+        """Model erişilemediği için bekleyen iş var: uzun IDLE yerine kısa aralıkla yeniden dene."""
+        return bool(self.classify.deferred or self.classify.unavailable or self.agents.unavailable)
+
+    @property
     def did_work(self) -> bool:
         c = self.classify
         return bool(
             self.ingest.created
             or c.routed
             or c.needs_review
+            or c.deferred
             or self.agents.succeeded
             or self.ingest.failed
             or c.failed
@@ -115,10 +121,11 @@ def run_cycle(
     storage: AttachmentStorage,
     classifier: Classifier,
     registry: DepartmentRegistry,
+    max_deferrals: int = 3,
 ) -> CycleReport:
     started = time.monotonic()
     ingested = ingest_new(mailbox, session_scope, storage)
-    classify = classify_pending(session_scope, classifier=classifier)
+    classify = classify_pending(session_scope, classifier=classifier, max_deferrals=max_deferrals)
     agents = run_pending_agents(session_scope, registry=registry)
     return CycleReport(ingested, classify, agents, time.monotonic() - started)
 
@@ -129,10 +136,12 @@ def _log_cycle(report: CycleReport) -> None:
         return
     c, a = report.classify, report.agents
     log.info(
-        "Yeni e-posta: %d · yönlendirildi: %d · insan baksın: %d · ajan: %d (öneri %d) · %.1f sn",
+        "Yeni e-posta: %d · yönlendirildi: %d · insan baksın: %d · ertelendi: %d · "
+        "ajan: %d (öneri %d) · %.1f sn",
         report.ingest.created,
         c.routed,
         c.needs_review,
+        c.deferred,
         a.succeeded,
         a.proposals,
         report.seconds,
@@ -150,6 +159,8 @@ def run_worker(
     registry: DepartmentRegistry,
     idle_seconds: float = 300.0,
     poll_seconds: float = 60.0,
+    retry_seconds: float = 60.0,
+    max_deferrals: int = 3,
     should_stop: Callable[[], bool] = lambda: False,
     sleep: Callable[[float], None] = time.sleep,
 ) -> None:
@@ -168,12 +179,17 @@ def run_worker(
                 storage=storage,
                 classifier=classifier,
                 registry=registry,
+                max_deferrals=max_deferrals,
             )
             _log_cycle(report)
             backoff = 5.0
             if should_stop():
                 break
-            if mailbox.wait(idle_seconds, poll_seconds=poll_seconds):
+            timeout = idle_seconds
+            if report.needs_retry:
+                timeout = min(idle_seconds, retry_seconds)
+                log.info("Model erişilemedi; %.0f sn sonra yeniden denenecek", timeout)
+            if mailbox.wait(timeout, poll_seconds=min(poll_seconds, timeout)):
                 log.info("Yeni e-posta geldi")
         except OperationalError as exc:
             reason = str(exc.orig or exc).splitlines()[0]

@@ -41,9 +41,10 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
    teklif (PDF) 37 / 40 sn, SubQ %98 → kaydet + taslak · şikâyet 38 / 86 sn, SubQ %98 → yanıt taslağı (kayıt yok,
    uydurma yok; ajan turu 48,8 sn) · iç talep 349 sn, SubQ %65 → Gemini 503 (Google aşırı yük, ~4 dk yeniden deneme)
    → SubQ'ya düştü → `needs_review`, öneri yok · ödeme bildirimi 302 sn, SubQ %100 Finans (iç talebin arkasında bekledi).
-   **Bulgu 2:** Gemini'nin yeniden denemeleri (dakikalarca) işleyicinin turunu bloke ediyor; kademe ikinci motor
-   erişilemezse e-postayı insana gönderiyor (güvenli ama otomasyon kaybı). Öneri: işleyicide yeniden deneme süresine
-   üst sınır; ikinci motor erişilemezse e-posta `received` kalsın, sonraki turda yeniden denensin, N denemeden sonra insan.
+   **Bulgu 2 → çözüldü (ADR-018):** Gemini bekleme bütçesi 20 sn (`llm_max_wait_seconds`; eval
+   sınırsız); kademe ikinci görüş alınamazsa `ClassificationDeferred` → e-posta `received` kalır, `classify_pending`
+   kuyruğu durdurmaz, `email.classification_deferred` denetim olayı sayılır, 3 ertelemeden sonra SubQ önerisiyle
+   `needs_review`; devre kesici (45 sn); bekleyen iş varsa işleyici 300 yerine 60 sn bekler. Neon tasarımı onayladı.
    **Bulgu:** aynı teklif (TK-2611-07) dev DB'de zaten kayıtlıyken ajan yeniden `record_quote` önerdi; tekrar teklif
    tespiti yok (aynı tedarikçi + teklif no). Düzeltilmeli (Satın Alma ajanı; çekirdeğe dokunmadan).
    **Gece kesintisi:** IMAP kopmalarında işleyici yeniden bağlandı; sonra DB bağlantısı kopunca çöktü. Düzeltildi:
@@ -76,7 +77,7 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
   Bilgisayar yeniden başlayınca Docker açılmıyor → panel girişi "sunucu hatası" (2026-11-25). İşleyici de yeniden başlatılmalı.
 - IMAP: Gmail'e giriş ve IDLE gerçek sunucuda doğrulandı; e-postanın uçtan uca işlenmesi henüz gerçek kutuda görülmedi.
 - Commit edilmemiş: mevcutlara dokunmama, kaldığı yerden devam, DB kesintisine dayanıklılık (göç `5542274f50cf`,
-  dev DB'ye uygulandı) + Neon incelemesinden 4 düzeltme. 142 test geçiyor. Neon doğruladı (2. tur, ✅); commit bekliyor.
+  dev DB'ye uygulandı) + Neon'un 4 düzeltmesi: commit b1125f1. Gemini dayanıklılığı (ADR-018) Neon'ca doğrulandı ve commit edildi; 148 test.
 - Neon önerisi (sonraya): ayrıştırılamayan e-posta şimdi yalnızca raporlanıp atlanıyor. `rfc822.py` `part.get_content()`
   bilinmeyen karakter setinde `LookupError` verir → `errors="replace"` yedeği; yine olmazsa ham .eml ekli `needs_review`.
 - **Ekip masası (2026-11-26):** `ekip/` (Neon = Antigravity ajanı, yalnızca inceler/raporlar; `.git/info/exclude`'da,

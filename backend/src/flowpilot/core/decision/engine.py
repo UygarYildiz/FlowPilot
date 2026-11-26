@@ -44,6 +44,18 @@ class Classification:
         return {route.department for route in self.routes}
 
 
+class ClassificationDeferred(Exception):  # noqa: N818 - bir hata değil, "sonra yeniden dene" sinyali
+    """Karar şimdi verilmemeli: ikinci görüş geçici olarak alınamadı (ADR-017).
+
+    `fallback`, yeniden denemeler tükenirse kullanılacak karardır (insana giden öneri).
+    `LLMUnavailableError`'ın alt sınıfı değildir: o hata "motor yok, kuyruğu durdur" demektir.
+    """
+
+    def __init__(self, reason: str, fallback: Classification) -> None:
+        super().__init__(reason)
+        self.fallback = fallback
+
+
 def validate(decision: ModelDecision, registry: DepartmentRegistry) -> list[str]:
     """Şemanın ötesindeki kurallar: departman ve intent kayıt defterinde var mı?"""
     problems = []

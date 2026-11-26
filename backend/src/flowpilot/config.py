@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     env: str = "development"
     llm_provider: str = "fake"
     llm_model: str = ""
+    # Model geçici erişilemezken toplam bekleme üst sınırı (sn); None = sınırsız (değerlendirmeler).
+    llm_max_wait_seconds: float | None = 20.0
     gemini_api_key: str = Field(default="", validation_alias="GEMINI_API_KEY")
     decision_threshold: float = 0.75
     # Sınıflandırma motoru: "llm" (generatif, llm_provider ile); "clef" / "subq" (karar modelleri).
@@ -39,6 +41,10 @@ class Settings(BaseSettings):
     imap_idle_seconds: float = 300.0
     # Sunucu IDLE desteklemiyorsa yoklama aralığı.
     imap_poll_seconds: float = 60.0
+    # Model erişilemediği için bekleyen iş varsa işleyici bu aralıkla yeniden dener.
+    worker_retry_seconds: float = 60.0
+    # İkinci görüş (Gemini) alınamayan e-posta bu kadar ertelendikten sonra insana gider.
+    classify_max_deferrals: int = 3
 
 
 @lru_cache

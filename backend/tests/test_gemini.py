@@ -108,3 +108,20 @@ def test_retry_delay_falls_back_to_exponential() -> None:
     assert retry_delay(error, 0) == 1.0
     assert retry_delay(error, 3) == 8.0
     assert retry_delay(rate_limited("12.5s"), 0) == 13.5
+
+
+def test_wait_budget_gives_up_without_sleeping_past_it() -> None:
+    models = FakeModels(rate_limited("7s"), rate_limited("30s"), '{"department": "finance"}')
+    sleeps: list[float] = []
+    gemini = GeminiClient(
+        api_key="",
+        model="gemini-test",
+        client=SimpleNamespace(models=models),
+        sleep=sleeps.append,
+        max_retries=6,
+        max_wait_seconds=20,
+    )
+    with pytest.raises(LLMUnavailableError, match="bekleme sınırı"):
+        gemini.generate(task="t", system="", prompt="p", schema=Answer)
+    assert sleeps == [8.0]  # 8 + 31 > 20: ikinci bekleme yapılmadı
+    assert len(models.calls) == 2

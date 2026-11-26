@@ -5,6 +5,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 
 from sqlalchemy import or_, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from flowpilot.core.models import (
@@ -24,6 +25,8 @@ from flowpilot.llm import LLMUnavailableError
 class AgentReport:
     succeeded: int = 0
     proposals: int = 0
+    # Model erişilemediği için durdu: kalan rotalar sonraki çalıştırmada.
+    unavailable: bool = False
     failed: list[str] = field(default_factory=list)
 
 
@@ -63,8 +66,11 @@ def run_pending_agents(
                 run = run_agent(session, session.get_one(Route, route_id), registry=registry)
                 outcome = (run.status, len(run.proposals), run.error) if run else None
         except LLMUnavailableError as exc:
+            report.unavailable = True
             report.failed.append(f"{route_id}: {exc} — kalan rotalar sonraki çalıştırmaya kaldı")
             break
+        except OperationalError:
+            raise  # veritabanı yok: çağıran (işleyici) bekleyip yeniden dener
         except Exception as exc:
             report.failed.append(f"{route_id}: {exc}")
             continue

@@ -22,6 +22,7 @@ const actionLabel: Record<string, string> = {
   'email.received': 'E-posta alındı',
   'email.duplicate_ignored': 'Aynı e-posta tekrar geldi, yeni kayıt açılmadı',
   'email.classified': 'Yapay zekâ yönlendirdi',
+  'email.classification_deferred': 'İkinci görüş alınamadı, yeniden denenecek',
   'email.rerouted': 'Yönlendirme düzeltildi',
   'email.dismissed': 'İlgisiz olarak kapatıldı',
   'route.done': 'Departman işi kapattı',

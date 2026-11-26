@@ -57,10 +57,16 @@ def _ingest(args: argparse.Namespace, settings: Settings, parser: argparse.Argum
 
 def _classify(args: argparse.Namespace, settings: Settings) -> int:
     classifier = build_classifier(settings, get_registry())
-    report = classify_pending(session_scope, classifier=classifier, limit=args.limit)
+    report = classify_pending(
+        session_scope,
+        classifier=classifier,
+        limit=args.limit,
+        max_deferrals=settings.classify_max_deferrals,
+    )
     print(
         f"Model: {classifier.model_name}  Yönlendirildi: {report.routed}  "
-        f"Manuel inceleme: {report.needs_review}  Hata: {len(report.failed)}"
+        f"Manuel inceleme: {report.needs_review}  Ertelendi: {report.deferred}  "
+        f"Hata: {len(report.failed)}"
     )
     for line in report.failed:
         print(f"  ! {line}")
@@ -84,6 +90,7 @@ def _eval_extraction(args: argparse.Namespace, settings: Settings) -> int:
     from flowpilot.evals import extraction
     from flowpilot.llm.factory import build_llm
 
+    settings = settings.model_copy(update={"llm_max_wait_seconds": None})  # ölçüm sabırlı bekler
     dataset = Path(args.dataset)
     rows = extraction.load(dataset)[: args.limit]
     llm, model_name = build_llm(settings)
@@ -104,6 +111,7 @@ def _eval_extraction(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def _eval_routing(args: argparse.Namespace, settings: Settings) -> int:
+    settings = settings.model_copy(update={"llm_max_wait_seconds": None})  # ölçüm sabırlı bekler
     dataset = Path(args.dataset)
     cases = routing.filter_split(routing.load_cases(dataset, Path(settings.seed_dir)), args.split)
     cases = cases[: args.limit]
@@ -183,6 +191,8 @@ def _worker(args: argparse.Namespace, settings: Settings, parser: argparse.Argum
             registry=registry,
             idle_seconds=settings.imap_idle_seconds,
             poll_seconds=settings.imap_poll_seconds,
+            retry_seconds=settings.worker_retry_seconds,
+            max_deferrals=settings.classify_max_deferrals,
         )
     except KeyboardInterrupt:
         mailbox.close()

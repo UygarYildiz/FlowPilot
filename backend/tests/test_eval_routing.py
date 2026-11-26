@@ -97,3 +97,20 @@ def test_summary_metrics(tmp_path: Path) -> None:
     text = report.read_text(encoding="utf-8")
     assert "❌ hedef ≥ %90.0" in text and "**x**" in text
     assert report.with_suffix(".json").exists()
+
+
+def test_run_scores_fallback_when_classification_is_deferred() -> None:
+    from flowpilot.core.decision.engine import ClassificationDeferred
+
+    case = _case({"logistics": "delivery_issue"})
+    fallback = _classification(("logistics", "delivery_issue"), review=True)
+
+    class Deferring:
+        model_name = "cascade:test"
+        prompt_version = "v"
+
+        def __call__(self, email: object) -> Classification:
+            raise ClassificationDeferred("gemini 503", fallback=fallback)
+
+    [result] = routing.run([case], classifier=Deferring())
+    assert result.department_correct and result.needs_review

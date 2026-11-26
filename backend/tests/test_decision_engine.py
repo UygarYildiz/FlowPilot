@@ -240,3 +240,117 @@ def test_classify_pending_stops_when_model_unavailable(session: Session) -> None
     assert report.routed == 1 and len(report.failed) == 1 and llm.calls == 2
     statuses = sorted(s.value for s in session.scalars(select(Email.status)))
     assert statuses == ["received", "received", "routed"]
+
+
+def test_deferred_email_does_not_stop_queue_and_goes_to_review_after_limit(
+    session: Session,
+) -> None:
+    """ADR-017: ikinci görüş alınamazsa e-posta ertelenir, kuyruk sürer; sınırdan sonra insana."""
+    from collections.abc import Iterator
+    from contextlib import contextmanager
+    from dataclasses import dataclass
+
+    from flowpilot.core.decision.engine import Classification, ClassificationDeferred
+    from flowpilot.core.decision.prompt import EmailForDecision
+    from flowpilot.core.decision.runner import DEFERRED_ACTION, classify_pending
+    from flowpilot.core.decision.schema import ModelRoute
+    from flowpilot.core.models import Email
+
+    storage = MemoryStorage()
+    for subject in ("belirsiz", "net"):
+        incoming = IncomingEmail(
+            message_id=f"<d-{subject}@x.example>",
+            from_addr="a@b.example",
+            subject=subject,
+            body_text="b",
+        )
+        ingest(session, storage, incoming, source="test")
+
+    @contextmanager
+    def scope() -> Iterator[Session]:
+        with session.begin_nested():
+            yield session
+
+    def classification(confidence: float, review: bool) -> Classification:
+        r = ModelRoute(
+            department="finance",
+            intent="invoice_received",
+            priority="normal",
+            confidence=confidence,
+            suggested_action="incele",
+        )
+        return Classification(
+            routes=[r], reasoning="g", needs_review=review, review_reason=None, attempts=1
+        )
+
+    @dataclass
+    class Flaky:
+        model_name: str = "cascade:test"
+        prompt_version: str = "v"
+        calls: int = 0
+
+        def __call__(self, email: EmailForDecision) -> Classification:
+            self.calls += 1
+            if email.subject == "belirsiz":
+                raise ClassificationDeferred("gemini 503", fallback=classification(0.6, True))
+            return classification(0.95, False)
+
+    clf = Flaky()
+
+    def status(subject: str) -> str:
+        return session.scalars(select(Email.status).where(Email.subject == subject)).one().value
+
+    first = classify_pending(scope, classifier=clf, max_deferrals=2)
+    assert first.deferred == 1 and first.routed == 1 and not first.unavailable
+    assert status("belirsiz") == "received" and status("net") == "routed"  # kuyruk durmadı
+
+    second = classify_pending(scope, classifier=clf, max_deferrals=2)
+    assert second.deferred == 1 and status("belirsiz") == "received"
+
+    third = classify_pending(scope, classifier=clf, max_deferrals=2)
+    assert third.deferred == 0 and third.needs_review == 1
+    assert status("belirsiz") == "needs_review"
+    events = session.scalars(select(AuditEvent).where(AuditEvent.action == DEFERRED_ACTION)).all()
+    assert [e.data["attempt"] for e in events] == [1, 2]
+    assert classify_pending(scope, classifier=clf, max_deferrals=2).needs_review == 0
+
+
+def test_database_outage_while_recording_deferral_is_not_swallowed(session: Session) -> None:
+    from collections.abc import Iterator
+    from contextlib import contextmanager
+
+    from sqlalchemy.exc import OperationalError
+
+    from flowpilot.core.decision.engine import Classification, ClassificationDeferred
+    from flowpilot.core.decision.runner import classify_pending
+
+    ingest(
+        session,
+        MemoryStorage(),
+        IncomingEmail(
+            message_id="<db-down@x.example>", from_addr="a@b.example", subject="s", body_text="b"
+        ),
+        source="test",
+    )
+    calls = {"n": 0}
+
+    @contextmanager
+    def scope() -> Iterator[Session]:
+        calls["n"] += 1
+        if calls["n"] == 3:  # 1: liste, 2: karar (ertelendi), 3: ertelemeyi yazarken DB koptu
+            raise OperationalError("INSERT", {}, Exception("bağlantı koptu"))
+        with session.begin_nested():
+            yield session
+
+    class Deferring:
+        model_name = "cascade:test"
+        prompt_version = "v"
+
+        def __call__(self, email: object) -> Classification:
+            fallback = Classification(
+                routes=[], reasoning="", needs_review=True, review_reason="x", attempts=1
+            )
+            raise ClassificationDeferred("gemini 503", fallback=fallback)
+
+    with pytest.raises(OperationalError):
+        classify_pending(scope, classifier=Deferring())

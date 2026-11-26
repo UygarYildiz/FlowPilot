@@ -6,13 +6,17 @@
 `first` "hiçbir departman değil" diyor ve güveni ≥ `skip_unknown_at` ise `second` çağrılmaz:
 ilgisiz e-posta iki motorda da incelemeye gider, ikinci çağrı sonucu değiştirmez.
 Erişilemezlik: `first` yanıt vermezse `second` karar verir; `first` tereddüt edip `second`
-yanıt vermezse `first`'ün önerisiyle insana gider; ikisi de yanıt vermezse hata yukarı çıkar
-(e-posta `received` kalır, sonra yeniden denenir).
+yanıt vermezse `ClassificationDeferred` (ADR-017: e-posta `received` kalır, birkaç kez yeniden
+denenir, sonra `first`'ün önerisiyle insana gider); ikisi de yanıt vermezse `LLMUnavailableError`.
+Devre kesici: `second` yanıt vermeyince `second_cooldown` saniye boyunca yeniden çağrılmaz; o sürede
+gerekenler doğrudan ertelenir (aynı turda her e-posta ayrı ayrı beklemesin).
 """
 
-from dataclasses import dataclass, replace
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 
-from flowpilot.core.decision.engine import Classification, Classifier
+from flowpilot.core.decision.engine import Classification, ClassificationDeferred, Classifier
 from flowpilot.core.decision.prompt import EmailForDecision
 from flowpilot.core.registry import UNKNOWN
 from flowpilot.llm import LLMUnavailableError
@@ -25,6 +29,9 @@ class CascadeClassifier:
     first: Classifier
     second: Classifier
     skip_unknown_at: float = SKIP_UNKNOWN_AT
+    second_cooldown: float = 45.0
+    clock: Callable[[], float] = time.monotonic
+    _second_down_until: float = field(default=0.0, init=False, repr=False)
 
     @property
     def model_name(self) -> str:
@@ -44,10 +51,19 @@ class CascadeClassifier:
         if not first.needs_review or self._clearly_unrelated(first):
             return _tag(first, self.first.model_name)
 
+        if self.clock() < self._second_down_until:
+            reason = f"{self.second.model_name}: az önce erişilemedi, yeniden denenecek"
+            raise ClassificationDeferred(
+                reason, fallback=_tag(first, self.first.model_name, errors=[reason])
+            )
         try:
             second = self.second(email)
         except LLMUnavailableError as exc:
-            return _tag(first, self.first.model_name, errors=[f"{self.second.model_name}: {exc}"])
+            self._second_down_until = self.clock() + self.second_cooldown
+            reason = f"{self.second.model_name}: {exc}"
+            raise ClassificationDeferred(
+                reason, fallback=_tag(first, self.first.model_name, errors=[reason])
+            ) from exc
 
         # İkinci emin olduysa karar onundur. İkisi de emin değilse insan karar verir; ikinci
         # rota üretemediyse (geçersiz çıktı) panelde birincinin önerisi görünür.

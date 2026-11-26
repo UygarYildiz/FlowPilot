@@ -10,6 +10,10 @@ def build_llm(settings: Settings) -> tuple[LLMClient, str]:
     if settings.llm_provider == "gemini":
         from flowpilot.llm.gemini import GeminiClient
 
-        client = GeminiClient(api_key=settings.gemini_api_key, model=settings.llm_model)
+        client = GeminiClient(
+            api_key=settings.gemini_api_key,
+            model=settings.llm_model,
+            max_wait_seconds=settings.llm_max_wait_seconds,
+        )
         return client, f"gemini:{settings.llm_model}"
     raise LLMError(f"Bilinmeyen LLM sağlayıcısı: {settings.llm_provider}")

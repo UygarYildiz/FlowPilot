@@ -466,3 +466,41 @@ def test_cursor_store_round_trip(session: Session, scope: Any) -> None:
     save("1", 15)
     assert load() == ("1", 15)
     assert session.get(MailboxCursor, "kutu@imap.example/INBOX") is not None
+
+
+def test_worker_retries_soon_when_model_was_unavailable(session: Session, scope: Any) -> None:
+    from flowpilot.core.decision.engine import Classification, ClassificationDeferred
+
+    conn = FakeConn({1: _raw(5)})
+    mailbox = _mailbox(conn)
+    registry = make_registry(make_department(ScriptedAgent([note()]), Applier()))
+    waits: list[float] = []
+    real_wait = mailbox.wait
+
+    def wait(timeout: float, *, poll_seconds: float = 60.0) -> bool:
+        waits.append(timeout)
+        return real_wait(0.01, poll_seconds=poll_seconds)
+
+    mailbox.wait = wait  # type: ignore[method-assign]
+
+    class Deferring:
+        model_name = "cascade:test"
+        prompt_version = "v"
+
+        def __call__(self, email: Any) -> Classification:
+            fallback = Classification(
+                routes=[], reasoning="", needs_review=True, review_reason="x", attempts=1
+            )
+            raise ClassificationDeferred("gemini 503", fallback=fallback)
+
+    run_worker(
+        mailbox,
+        session_scope=scope,
+        storage=MemoryStorage(),
+        classifier=Deferring(),
+        registry=registry,
+        idle_seconds=300,
+        retry_seconds=60,
+        should_stop=lambda: len(waits) >= 1,
+    )
+    assert waits == [60]  # bekleyen iş var: 300 sn IDLE yerine 60 sn
