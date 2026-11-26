@@ -321,6 +321,7 @@ def test_agent_proposes_quotes_and_draft_after_first_quote_is_recorded(
         session, _email(session, ANADOLU_FILE, "teklif@anadolurulman.example"), registry=registry
     )
     assert run is not None and run.status.value == "succeeded" and run.proposals == []
+    assert run.note is not None and "yeniden önerilmedi" in run.note  # panelde neden (ADR-020)
 
     # 4. e-posta: Özkan teklifi aynen tekrar geldi (zaten kayıtlı) → tekrar; yeni taslak da yok.
     run = run_agent(

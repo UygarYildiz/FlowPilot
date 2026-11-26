@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { AgentRun, Counts, Proposal, User } from '../lib/api'
 import { fullTime } from '../lib/format'
 import ProposalPayload from './ProposalPayload'
-import { departmentName, describeActor, proposalStatusLabel } from '../lib/text'
+import { agentNoProposalText, departmentName, describeActor, proposalStatusLabel } from '../lib/text'
 
 const STATUS_STYLE: Record<Proposal['status'], string> = {
   pending: 'bg-signal-soft text-ink border-signal',
@@ -128,7 +128,8 @@ export default function Proposals({
   onRetry,
 }: Props) {
   const failedRuns = runs.filter((r) => r.status === 'failed')
-  if (proposals.length === 0 && failedRuns.length === 0) return null
+  const succeededRuns = runs.filter((r) => r.status === 'succeeded')
+  if (proposals.length === 0 && failedRuns.length === 0 && succeededRuns.length === 0) return null
   const departments = [...new Set([...runs.map((r) => r.department), ...proposals.map((p) => p.department)])]
 
   return (
@@ -138,6 +139,8 @@ export default function Proposals({
         {departments.map((department) => {
           const own = proposals.filter((p) => p.department === department)
           const failed = failedRuns.find((r) => r.department === department)
+          const succeeded = succeededRuns.find((r) => r.department === department)
+          const note = succeeded?.note?.trim() ?? null
           const canDecide = user.role === 'admin' || user.departments.includes(department)
           return (
             <div key={department}>
@@ -147,6 +150,10 @@ export default function Proposals({
                   Ajan bu e-postayı işleyemedi ({failed.attempts}. deneme): {failed.error}
                 </p>
               )}
+              {!failed && own.length === 0 && succeeded && (
+                <p className="mt-2 text-sm text-steel">{agentNoProposalText(note)}</p>
+              )}
+              {own.length > 0 && note && <p className="mt-1 text-xs text-steel">{note}</p>}
               {own.length > 0 && (
                 <ul className="mt-2 space-y-3">
                   {own.map((p) => (
@@ -166,9 +173,11 @@ export default function Proposals({
           )
         })}
         {error && <p className="text-sm text-danger">{error}</p>}
-        <p className="text-xs text-steel">
-          Onaylanan öneri bir kez uygulanır. Reddedilen öneri hiçbir zaman uygulanmaz.
-        </p>
+        {proposals.length > 0 && (
+          <p className="text-xs text-steel">
+            Onaylanan öneri bir kez uygulanır. Reddedilen öneri hiçbir zaman uygulanmaz.
+          </p>
+        )}
       </div>
     </section>
   )

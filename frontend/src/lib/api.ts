@@ -120,6 +120,7 @@ export interface AgentRun {
   status: 'running' | 'succeeded' | 'failed'
   attempts: number
   error: string | null
+  note: string | null
   started_at: string
   finished_at: string | null
 }

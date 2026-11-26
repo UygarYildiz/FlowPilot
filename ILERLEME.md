@@ -3,7 +3,7 @@
 > Bu dosya senin için: teknik ayrıntıya girmeden projenin ne durumda olduğunu anlatır.
 > Her çalışma oturumunun sonunda güncellenir. Teknik ayrıntı isteyen için: [docs/DURUM.md](docs/DURUM.md).
 
-**Son güncelleme:** 20 Kasım 2026
+**Son güncelleme:** 26 Kasım 2026
 
 ---
 
@@ -191,10 +191,15 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
   geçerlilik tarihini değiştirip gönderirse "revizyon olabilir, eskisini kontrol edin" uyarısıyla öneriyor.
   Neon'un katkısı: yapay zekâ tedarikçi adını bazen kısa ("Özkan Rulman"), bazen uzun ("… San. ve Tic. Ltd. Şti.")
   yazabiliyor; numara da "TK-2611-07" ya da "TK 2611 07" olabiliyor. Sistem bunları aynı sayıyor.
+- **26 Kasım — ajan notu (senin onayınla):** ajan bir e-postada öneri çıkarmadığında artık nedenini yazıyor ve panel
+  bunu e-postanın yanında gösteriyor. Örnek: aynı teklif tekrar gelirse *"Ajan öneri üretmedi: teklif.pdf: Özkan
+  Rulman teklifi (TK-2611-07) aynen daha önce kaydedilmiş; yeniden önerilmedi"*. Ekte teklif yoksa da "teklif
+  bulunamadı" diyor. İşi Neon'la böldük: sistemin arka tarafını ben, ekrandaki kısmı Neon yaptı; birbirimizin
+  işini kontrol ettik.
 
 ## Sırada ne var?
-1. **Senin kararın:** ajan öneri çıkarmadığında (ör. aynı teklif tekrar geldiğinde) panelde nedenini yazan kısa bir
-   "ajan notu". Sistemin çekirdeğinde küçük bir değişiklik; bu yüzden önce sana soruyorum.
+1. **Senin kararın:** işleyici yalnızca ayrı bir Gmail etiketini ("FlowPilot") izlesin mi? (Gerçek e-postaların
+   sisteme girmemesi için.)
 2. Bozuk karakterli e-postaları kaybetmemek (Neon'un önerisi): okunamayan e-posta "İnsan baksın"a ham hâliyle düşsün.
 3. Sonra: demo hesabı, "demo verisini sıfırla", README ve tanıtım, internete koyma (M6'nın geri kalanı).
 4. **Sonraya not:** panelden "posta kutunu bağla" (her şirket kendi kutusunu bağlasın) v1'de yok.

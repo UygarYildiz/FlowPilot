@@ -56,6 +56,11 @@ export function describeActor(actor: string): string {
   return actor
 }
 
+export function agentNoProposalText(note: string | null): string {
+  const trimmed = note?.trim()
+  return trimmed ? `Ajan öneri üretmedi: ${trimmed}` : 'Ajan öneri üretmedi'
+}
+
 export const UNKNOWN = 'unknown'
 
 export function departmentName(counts: Counts | undefined, key: string): string {

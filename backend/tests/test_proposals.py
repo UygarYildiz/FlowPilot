@@ -235,6 +235,58 @@ def test_agent_run_stores_pending_proposals_and_awaits_approval(session: Session
     assert len(agent.contexts) == 1
 
 
+@dataclass
+class NotingAgent:
+    notes: list[str]
+    drafts: list[ProposalDraft] = field(default_factory=list)
+
+    def handle(self, context: AgentContext) -> list[ProposalDraft]:
+        for text in self.notes:
+            context.note(text)
+        return self.drafts
+
+
+def test_agent_note_is_stored_on_run_and_audit_event(session: Session) -> None:
+    # ADR-020: 0 önerili çalışmada ajan nedenini not olarak bırakır.
+    agent = NotingAgent(["  teklif   bulunamadı ", "teklif bulunamadı", "ek okunamadı"])
+    registry = make_registry(make_department(agent, Applier()))  # type: ignore[arg-type]
+    route = routed_email(session)
+
+    run = run_agent(session, route, registry=registry)
+
+    assert run is not None and run.proposals == []
+    assert run.note == "teklif bulunamadı; ek okunamadı"  # boşluk sadeleşir, tekrar bir kez
+    event = session.scalars(
+        select(AuditEvent).where(
+            AuditEvent.action == "agent.ran", AuditEvent.entity_id == str(route.decision.email.id)
+        )
+    ).one()
+    assert event.data["note"] == run.note and event.data["proposals"] == 0
+
+
+def test_agent_without_note_has_no_note_key(session: Session) -> None:
+    registry = make_registry(make_department(ScriptedAgent([note()]), Applier()))
+    route = routed_email(session)
+
+    run = run_agent(session, route, registry=registry)
+
+    assert run is not None and run.note is None
+    event = session.scalars(
+        select(AuditEvent).where(
+            AuditEvent.action == "agent.ran", AuditEvent.entity_id == str(route.decision.email.id)
+        )
+    ).one()
+    assert "note" not in event.data
+
+
+def test_join_notes_truncates_long_notes() -> None:
+    from flowpilot.core.registry import NOTE_MAX_CHARS, join_notes
+
+    assert join_notes([]) is None
+    long = join_notes(["x" * 600])
+    assert long is not None and len(long) == NOTE_MAX_CHARS and long.endswith("…")
+
+
 def test_department_without_agent_is_skipped(session: Session) -> None:
     registry = DepartmentRegistry(DEPARTMENTS)
     route = routed_email(session, department="finance")

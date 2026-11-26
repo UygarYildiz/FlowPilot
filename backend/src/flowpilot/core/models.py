@@ -194,6 +194,7 @@ class AgentRun(Base):
     status: Mapped[AgentRunStatus] = mapped_column(_enum(AgentRunStatus))
     attempts: Mapped[int] = mapped_column(default=1)
     error: Mapped[str | None] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)  # ajanın çalışma notu (ADR-020)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

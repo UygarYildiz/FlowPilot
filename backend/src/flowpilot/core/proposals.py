@@ -41,6 +41,7 @@ from flowpilot.core.registry import (
     ProposalDraft,
     Tool,
     Tools,
+    join_notes,
 )
 from flowpilot.llm import LLMUnavailableError
 
@@ -132,9 +133,10 @@ def run_agent(session: Session, route: Route, *, registry: DepartmentRegistry) -
         )
         session.add(run)
     else:
-        run.status, run.attempts, run.error, run.started_at = (
+        run.status, run.attempts, run.error, run.note, run.started_at = (
             AgentRunStatus.RUNNING,
             run.attempts + 1,
+            None,
             None,
             _now(),
         )
@@ -143,7 +145,8 @@ def run_agent(session: Session, route: Route, *, registry: DepartmentRegistry) -
 
     try:
         toolbox = ToolBox(session, department.tools)
-        drafts = department.agent.handle(agent_context(route, toolbox))
+        context = agent_context(route, toolbox)
+        drafts = department.agent.handle(context)
     except LLMUnavailableError:
         raise
     except Exception as exc:  # ajan departman kodudur; hatası akışı durdurmaz
@@ -190,15 +193,23 @@ def run_agent(session: Session, route: Route, *, registry: DepartmentRegistry) -
         session.add(proposal)
         created.append(proposal)
     run.status, run.finished_at = AgentRunStatus.SUCCEEDED, _now()
+    run.note = join_notes(context.notes)
     session.flush()
 
+    ran_data: dict[str, Any] = {
+        "agent_run_id": str(run.id),
+        "route_id": str(route.id),
+        "proposals": len(created),
+    }
+    if run.note:
+        ran_data["note"] = run.note
     audit.record(
         session,
         actor=actor,
         action="agent.ran",
         entity_type="email",
         entity_id=email.id,
-        data={"agent_run_id": str(run.id), "route_id": str(route.id), "proposals": len(created)},
+        data=ran_data,
     )
     for proposal in created:
         audit.record(

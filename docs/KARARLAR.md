@@ -174,3 +174,14 @@
 - Aynı no + aynı parmak izi → **tekrar**: `record_quote` önerilmez (tedarikçi adı model tarafından farklı çıkarılmış olsa bile). Aynı tedarikçi (şirket ekleri atılmış, Türkçe harf duyarlı küçültme) + aynı no + farklı içerik → `record_quote` "revizyon olabilir" uyarısıyla önerilir. Aynı e-postadaki ikinci kopya da elenir. Numarasız teklifte tespit yapılmaz.
 - `purchase_draft` yalnızca o talepte yeni ya da revize teklif varsa üretilir; revize teklif gelince aynı tedarikçinin (normalize ad + no) eski teklifi karşılaştırmadan çıkar.
 **Sonuçlar:** Tasarım ve uygulama Neon (ikinci göz) incelemesinden geçti; ad/no normalizasyonu ve geçerlilik/termin/KDV/talep no'nun parmak izine girmesi onun önerisi. Bedeli: tümü tekrar olan e-postada ajan 0 öneri döndürür ve panel nedenini göstermez (ajan notu çekirdek değişikliği ister, kullanıcıya soruldu). Ad sadeleştirme farklı şirket türlerini (ör. "X A.Ş." / "X Ltd.") aynı sayar; bu yalnızca revizyon uyarısını etkiler, tekrar kararı içerik eşitliğine dayanır.
+
+## ADR-020: Ajan çalışma notu (çekirdek sözleşme eki)
+**Tarih:** 2026-11-26 · **Durum:** Kabul edildi
+**Bağlam:** ADR-019'dan sonra ajan bazı e-postalarda bilerek 0 öneri döndürüyor (aynen tekrar teklif, teklif olmayan belge, ajanın işi olmayan konu türü). Panel yalnızca "ajan çalıştı" gösteriyordu; inceleyen kişi ajanın neden bir şey önermediğini bilemiyordu. Kullanıcı çekirdek değişikliğini onayladı (ADR-004 gereği soruldu).
+**Karar:**
+- `AgentContext.note(text)`: ajan çalışma notu bırakır. Notlar `AgentContext.notes` listesinde birikir (karşılaştırmaya girmez); boşluklar sadeleşir, aynı not bir kez yazılır. `Agent.handle` imzası değişmedi (`list[ProposalDraft]`); not isteğe bağlıdır, mevcut ajanlar etkilenmez.
+- Çekirdek başarılı çalışmada notları `"; "` ile birleştirip `agent_run.note`'a (göç `c4a1d2e3f5b6`, 500 karakterde kesilir) ve `agent.ran` denetim olayının `data.note`'una yazar (not yoksa anahtar yok). Başarısız çalışma yeniden denenince not sıfırlanır. API: `agent_runs[].note`.
+- Panel (Neon): başarılı ama 0 önerili çalışmada "Ajan öneri üretmedi: <not>" (not yoksa yalnızca "Ajan öneri üretmedi"); önerili çalışmada not küçük açıklama olarak; olay geçmişi notu zaten gösteriyordu.
+- Satın Alma ajanı notları: konu türü için iş yok; belgede fiyat listesi / teklif bulunamadı; aynı e-postada ikinci kopya; aynen tekrar teklif (kayıtlı ya da onay bekliyor); okunabilir metin yok.
+**Seçenekler:** `handle()`'ın `AgentResult(drafts, note)` döndürmesi daha açık bir sözleşme olurdu ama her ajanı ve testi değiştirirdi; bağlam üzerinden not, departman koduna isteğe bağlı ve geriye uyumlu bir ek.
+**Sonuçlar:** Notlar ajanın kendi metnidir; ajan hata verirse not değil `error` yazılır. Not yalnızca açıklamadır, akışı (durum, öneri) değiştirmez.

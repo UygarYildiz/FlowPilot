@@ -56,14 +56,13 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
    (Gemini çağrılmadı), `needs_review`. Öneri: Gmail'de `adres+flowpilot@gmail.com` → "FlowPilot" etiketi filtresi,
    `FLOWPILOT_IMAP_FOLDER=FlowPilot`; işleyici yalnızca o etiketi izler. Kullanıcı kararı bekleniyor; dev DB'deki
    bu e-posta kullanıcı onayıyla silinmeli.
+   **Ajan notu → yapıldı (ADR-020, kullanıcı onayı):** `AgentContext.note()`, `agent_run.note` (göç `c4a1d2e3f5b6`,
+   dev DB'ye uygulandı), `agent.ran` `data.note`; panel (Neon) 0 önerili çalışmada nedeni gösteriyor. Çapraz incelendi.
 4. Sonra: panelde posta kutusu durumu (bağlı mı, son kontrol)? Demo hesabı, "demo verisini sıfırla", paneli
    FastAPI'den sunma, README/GIF, CHANGELOG `v1.0.0`, yayın (Render: web + worker).
 5. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
 
 ## Açık sorular
-- **Ajan notu (kullanıcıya soruldu, ADR-004):** ajan 0 öneri döndürünce (tekrar teklif, teklif olmayan belge) panel
-  nedenini göstermiyor. Neon önerisi: `AgentContext`'e not ekleme + `agent.ran` olayının `data.note`'u (panel
-  `EmailPage.tsx` bunu zaten gösteriyor) + sağ panelde 0 önerili çalışmada not. Çekirdek sözleşme değişikliği.
 - Canlı demonun barındırılacağı yer: ADR-009 Render diyor; kullanıcı yayını gerçek posta denemesinden sonraya bıraktı.
 - Panelden posta kutusu bağlama (kullanıcının "insanlar mailini bağlayınca" fikri): v1 tek şirket/tek kutu, `.env`'den.
   Panelden bağlama şifre saklama ve çok kiracılık ister (v1 kapsam dışı) → `YOL_HARITASI` "Sonrası".
@@ -84,9 +83,9 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
   dev DB'ye uygulandı) + Neon'un 4 düzeltmesi: commit b1125f1. Gemini dayanıklılığı (ADR-018) commit 458b870; tekrar teklif (ADR-019) 151 test, Neon doğruladı.
 - Neon önerisi (sonraya): ayrıştırılamayan e-posta şimdi yalnızca raporlanıp atlanıyor. `rfc822.py` `part.get_content()`
   bilinmeyen karakter setinde `LookupError` verir → `errors="replace"` yedeği; yine olmazsa ham .eml ekli `needs_review`.
-- **Ekip masası (2026-11-26):** `ekip/` (Neon = Antigravity ajanı, yalnızca inceler/raporlar; `.git/info/exclude`'da,
-  depoya girmez). `python ~/.claude/skills/antigravity-ekip/ekip.py durum`. Neon `.env`'i ve DB'deki e-posta
-  içeriklerini okumaz (PROTOKOL §2).
+- **Ekip masası:** `ekip/` (depoya girmez, `.git/info/exclude`). Kullanıcı kararı (2026-11-26): Neon ortak geliştirici,
+  çapraz doğrulama. Neon: `frontend/` + `backend/evals/routing/dataset.jsonl`; Claude: arka uç, belgeler, commit
+  (PROTOKOL §2). Neon `.env`'i ve DB'deki e-posta içeriklerini okumaz. `ekip.py` 2026-11-26'da sağlamlaştırıldı.
 - Geliştirme DB'si (2026-11-20): göç `b3e23afd5d95` uygulandı. M4'teki geçici deneme ajanının çalışması ve 3 önerisi
   silindi (denetim olayları duruyor); gerçek ajan çalıştı: Anadolu ve Özkan teklifleri + SAT-2026-031 taslağı onaylı.
   2. parça: göç `b7f029c4be61`; 4 boş `agent_run` silinip ajan yeniden çalıştı; şikâyet yanıtı onaylı, diğer

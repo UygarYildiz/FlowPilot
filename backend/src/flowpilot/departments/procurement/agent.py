@@ -96,12 +96,15 @@ class ProcurementAgent:
             return self._reply(context)
         if context.intent == "purchase_request":
             return self._purchase_request(context)
+        context.note("Bu konu türü için Satın Alma ajanının yapacağı bir iş yok")
         return []
 
     def _price_update(self, context: AgentContext) -> list[ProposalDraft]:
         sources = [(a.filename, a.text) for a in context.attachments if a.text and a.text.strip()]
-        if not sources:
+        if not sources and context.body_text.strip():
             sources = [("e-posta gövdesi", context.body_text)]
+        if not sources:
+            context.note("E-postada okunabilir metin ya da ek yok")
         domain = context.from_addr.rsplit("@", 1)[-1]
         drafts = []
         for filename, text in sources:
@@ -115,6 +118,7 @@ class ProcurementAgent:
                 text=text,
             )
             if not extraction.is_price_list:
+                context.note(f"{filename}: fiyat listesi bulunamadı")
                 continue
             supplier = (extraction.supplier or "").strip()
             codes = [i.product_code for i in extraction.items if i.product_code]
@@ -187,6 +191,8 @@ class ProcurementAgent:
         sources = [(a.filename, a.text) for a in context.attachments if a.text and a.text.strip()]
         if not sources and context.body_text.strip():
             sources = [("e-posta gövdesi", context.body_text)]
+        if not sources:
+            context.note("E-postada okunabilir metin ya da ek yok")
 
         drafts: list[ProposalDraft] = []
         quotes: list[QuoteData] = []
@@ -201,6 +207,7 @@ class ProcurementAgent:
                 text=text,
             )
             if not extraction.is_quote:
+                context.note(f"{filename}: teklif bulunamadı")
                 continue
             quote = validate(
                 extraction,
@@ -209,7 +216,14 @@ class ProcurementAgent:
                 fallback_supplier=f"Bilinmeyen tedarikçi ({sender_domain})",
             )
             key = (norm_quote_no(quote.quote_no), fingerprint(quote))
-            if (key[0] and key in seen) or self._is_repeat(context, quote):
+            if key[0] and key in seen:
+                context.note(f"{filename}: aynı teklifin ikinci kopyası, bir kez önerildi")
+                continue
+            if self._is_repeat(context, quote):
+                context.note(
+                    f"{filename}: {quote.supplier} teklifi ({quote.quote_no}) aynen daha önce "
+                    "kaydedilmiş ya da onay bekliyor; yeniden önerilmedi"
+                )
                 continue
             seen.add(key)
             quotes.append(quote)

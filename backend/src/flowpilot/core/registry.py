@@ -64,6 +64,24 @@ class AgentContext:
     priority: str
     tools: Tools = field(default_factory=NoTools)
     received_at: str = ""  # ISO 8601; yılsız tarihleri yorumlamak için
+    notes: list[str] = field(default_factory=list, compare=False)
+
+    def note(self, text: str) -> None:
+        """Çalışma notu: ajanın neden öneri üretmediğini (ya da önemli bir atlamayı) panelde
+        açıklar. Çekirdek notları birleştirip `agent_run.note`'a ve `agent.ran` olayına yazar."""
+        text = " ".join(text.split())
+        if text and text not in self.notes:
+            self.notes.append(text)
+
+
+NOTE_MAX_CHARS = 500
+
+
+def join_notes(notes: Iterable[str]) -> str | None:
+    joined = "; ".join(notes)
+    if not joined:
+        return None
+    return joined if len(joined) <= NOTE_MAX_CHARS else joined[: NOTE_MAX_CHARS - 1] + "…"
 
 
 @dataclass(frozen=True)

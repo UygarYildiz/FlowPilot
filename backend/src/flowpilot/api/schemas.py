@@ -133,6 +133,7 @@ class AgentRunOut(BaseModel):
     status: AgentRunStatus
     attempts: int
     error: str | None
+    note: str | None = None
     started_at: datetime
     finished_at: datetime | None
 

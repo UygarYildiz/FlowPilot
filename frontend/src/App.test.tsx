@@ -183,3 +183,146 @@ test('denetim kaydı olayları okunur adlarla listeler', async () => {
   expect(screen.getByText('“Eski teklif”')).toBeDefined()
   expect(screen.getByText('satinalma@atlas-endustri.example')).toBeDefined()
 })
+
+const COUNTS_WITH_PROCUREMENT = {
+  status: 200,
+  body: {
+    all: 1,
+    needs_review: 0,
+    awaiting_approval: 0,
+    departments: [{ key: 'procurement', name: 'Satın Alma', description: '', open_count: 1, intents: [] }],
+  },
+}
+
+function emailDetailBody(overrides: Record<string, unknown>) {
+  return {
+    id: 'e2',
+    message_id: '<e2@x>',
+    source: 'seed',
+    from_addr: 'satis@ozkanrulman.example',
+    to_addrs: [],
+    cc_addrs: [],
+    subject: 'Teklif hk.',
+    body_text: 'Merhaba.',
+    received_at: '2026-11-26T10:00:00Z',
+    status: 'routed',
+    attachments: [],
+    current_decision: null,
+    previous_decisions: [],
+    agent_runs: [],
+    proposals: [],
+    events: [],
+    ...overrides,
+  }
+}
+
+test('0 önerili ajan çalışmasında notu ve geçmişteki agent.ran notunu gösterir', async () => {
+  respond({
+    '/api/auth/me': ADMIN,
+    '/api/counts': COUNTS_WITH_PROCUREMENT,
+    '/api/emails/e2': {
+      status: 200,
+      body: emailDetailBody({
+        agent_runs: [
+          {
+            id: 'run1',
+            department: 'procurement',
+            status: 'succeeded',
+            attempts: 1,
+            error: null,
+            note: 'aynen tekrar teklif atlandı',
+            started_at: '2026-11-26T10:00:05Z',
+            finished_at: '2026-11-26T10:00:08Z',
+          },
+        ],
+        events: [
+          {
+            at: '2026-11-26T10:00:08Z',
+            actor: 'agent:procurement',
+            action: 'agent.ran',
+            data: { proposals: 0, note: 'aynen tekrar teklif atlandı' },
+          },
+        ],
+      }),
+    },
+  })
+  renderAt('/eposta/e2')
+  expect(await screen.findByText('Ajan öneri üretmedi: aynen tekrar teklif atlandı')).toBeDefined()
+  expect(screen.getByText('Ajan e-postayı inceledi')).toBeDefined()
+  expect(screen.getByText('“aynen tekrar teklif atlandı”')).toBeDefined()
+})
+
+test('0 önerili ajan çalışmasında not yoksa sade mesaj gösterir', async () => {
+  respond({
+    '/api/auth/me': ADMIN,
+    '/api/counts': COUNTS_WITH_PROCUREMENT,
+    '/api/emails/e2': {
+      status: 200,
+      body: emailDetailBody({
+        agent_runs: [
+          {
+            id: 'run2',
+            department: 'procurement',
+            status: 'succeeded',
+            attempts: 1,
+            error: null,
+            note: null,
+            started_at: '2026-11-26T10:00:05Z',
+            finished_at: '2026-11-26T10:00:08Z',
+          },
+        ],
+      }),
+    },
+  })
+  renderAt('/eposta/e2')
+  expect(await screen.findByText('Ajan öneri üretmedi')).toBeDefined()
+})
+
+test('önerili ajan çalışmasında not varsa küçük açıklama olarak gösterir', async () => {
+  respond({
+    '/api/auth/me': ADMIN,
+    '/api/counts': COUNTS_WITH_PROCUREMENT,
+    '/api/emails/e2': {
+      status: 200,
+      body: emailDetailBody({
+        status: 'awaiting_approval',
+        agent_runs: [
+          {
+            id: 'run3',
+            department: 'procurement',
+            status: 'succeeded',
+            attempts: 1,
+            error: null,
+            note: 'revizyon uyarısı eklendi',
+            started_at: '2026-11-26T10:00:05Z',
+            finished_at: '2026-11-26T10:00:08Z',
+          },
+        ],
+        proposals: [
+          {
+            id: 'p2',
+            department: 'procurement',
+            type: 'record_quote',
+            type_label: 'Teklifi kaydet',
+            summary: 'Özkan Rulman teklifi',
+            payload: { supplier: 'Özkan Rulman' },
+            status: 'pending',
+            requires_approval: true,
+            created_at: '2026-11-26T10:00:08Z',
+            decided_by: null,
+            decided_at: null,
+            reason: null,
+            executed_at: null,
+            attempts: 0,
+            result: null,
+            error: null,
+            current: true,
+          },
+        ],
+      }),
+    },
+  })
+  renderAt('/eposta/e2')
+  expect(await screen.findByText('revizyon uyarısı eklendi')).toBeDefined()
+  expect(screen.getByText('Özkan Rulman teklifi')).toBeDefined()
+})
