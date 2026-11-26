@@ -58,6 +58,9 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
    bu e-posta kullanıcı onayıyla silinmeli.
    **Ajan notu → yapıldı (ADR-020, kullanıcı onayı):** `AgentContext.note()`, `agent_run.note` (göç `c4a1d2e3f5b6`,
    dev DB'ye uygulandı), `agent.ran` `data.note`; panel (Neon) 0 önerili çalışmada nedeni gösteriyor. Çapraz incelendi.
+   **Ayrıştırılamayan e-posta → yapıldı (ADR-021):** atlanmıyor; hoşgörülü çözümleme, olmazsa `parse_problem` + ham
+   `.eml` eki, model çağrılmadan `needs_review` (göç `d7e8f9a0b1c2`, dev DB'ye uygulandı). Panel: Neon. Çapraz incelendi.
+   Gmail etiketi kararı kullanıcıda ertelendi.
 4. Sonra: panelde posta kutusu durumu (bağlı mı, son kontrol)? Demo hesabı, "demo verisini sıfırla", paneli
    FastAPI'den sunma, README/GIF, CHANGELOG `v1.0.0`, yayın (Render: web + worker).
 5. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
@@ -81,8 +84,6 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
 - IMAP: Gmail'e giriş ve IDLE gerçek sunucuda doğrulandı; e-postanın uçtan uca işlenmesi henüz gerçek kutuda görülmedi.
 - Commit edilmemiş: mevcutlara dokunmama, kaldığı yerden devam, DB kesintisine dayanıklılık (göç `5542274f50cf`,
   dev DB'ye uygulandı) + Neon'un 4 düzeltmesi: commit b1125f1. Gemini dayanıklılığı (ADR-018) commit 458b870; tekrar teklif (ADR-019) 151 test, Neon doğruladı.
-- Neon önerisi (sonraya): ayrıştırılamayan e-posta şimdi yalnızca raporlanıp atlanıyor. `rfc822.py` `part.get_content()`
-  bilinmeyen karakter setinde `LookupError` verir → `errors="replace"` yedeği; yine olmazsa ham .eml ekli `needs_review`.
 - **Ekip masası:** `ekip/` (depoya girmez, `.git/info/exclude`). Kullanıcı kararı (2026-11-26): Neon ortak geliştirici,
   çapraz doğrulama. Neon: `frontend/` + `backend/evals/routing/dataset.jsonl`; Claude: arka uç, belgeler, commit
   (PROTOKOL §2). Neon `.env`'i ve DB'deki e-posta içeriklerini okumaz. `ekip.py` 2026-11-26'da sağlamlaştırıldı.

@@ -7,7 +7,14 @@ import RoutingSlip from '../components/RoutingSlip'
 import { api, type AuditEvent, type EmailDetail, type RouteInput } from '../lib/api'
 import { fileSize, fullTime } from '../lib/format'
 import { keys, useCounts, useMe } from '../lib/hooks'
-import { describeAction, describeActor, statusLabel } from '../lib/text'
+import {
+  describeAction,
+  describeActor,
+  PARSE_PROBLEM_BODY,
+  PARSE_PROBLEM_TITLE,
+  PARSE_WARNINGS_LABEL,
+  statusLabel,
+} from '../lib/text'
 
 type ProposalAction = { kind: 'approve' | 'retry'; id: string } | { kind: 'reject'; id: string; reason: string }
 
@@ -68,6 +75,11 @@ function History({ events }: { events: AuditEvent[] }) {
             {typeof event.data.note === 'string' && event.data.note && (
               <p className="text-sm mt-0.5">“{event.data.note}”</p>
             )}
+            {event.action === 'email.received' &&
+              Array.isArray(event.data.parse_warnings) &&
+              event.data.parse_warnings.length > 0 && (
+                <p className="text-sm text-steel mt-0.5">{PARSE_WARNINGS_LABEL}</p>
+              )}
           </li>
         ))}
       </ol>
@@ -132,6 +144,7 @@ export default function EmailPage() {
   const user = me.data
   const decision = data.current_decision
   const canDismiss = user.role === 'admin' && data.status !== 'done'
+  const rawAttachment = data.attachments.find((a) => a.filename === 'ham-eposta.eml')
 
   return (
     <div className="px-5 lg:px-10 py-8 max-w-7xl">
@@ -158,6 +171,22 @@ export default function EmailPage() {
             <dt className="text-steel">Tarih</dt>
             <dd>{fullTime(data.received_at)}</dd>
           </dl>
+          {data.parse_problem && (
+            <div role="alert" className="mt-6 rounded-md border border-danger bg-panel px-5 py-4 max-w-[75ch]">
+              <p className="text-sm font-bold text-danger">{PARSE_PROBLEM_TITLE}</p>
+              <p className="mt-1 text-sm">
+                {PARSE_PROBLEM_BODY}{' '}
+                {rawAttachment ? (
+                  <a className="font-semibold underline" href={api.attachmentUrl(data.id, rawAttachment.id)}>
+                    {rawAttachment.filename}
+                  </a>
+                ) : (
+                  <span className="font-semibold">ham-eposta.eml</span>
+                )}
+              </p>
+              <p className="mt-2 text-xs text-steel break-words">{data.parse_problem}</p>
+            </div>
+          )}
           <div className="mt-6 rounded-md border border-rule bg-panel px-6 py-5 whitespace-pre-wrap leading-relaxed max-w-[75ch]">
             {data.body_text || <span className="text-steel">(gövde boş)</span>}
           </div>

@@ -147,6 +147,7 @@ class EmailDetail(BaseModel):
     cc_addrs: list[str]
     subject: str
     body_text: str
+    parse_problem: str | None = None
     received_at: datetime
     status: EmailStatus
     attachments: list[AttachmentOut]

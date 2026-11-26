@@ -25,6 +25,7 @@ from flowpilot.llm import LLMClient, LLMError
 
 DEFAULT_THRESHOLD = 0.75
 MAX_ATTEMPTS = 2  # ilk deneme + bir yeniden deneme
+UNPARSED_DECIDER = "system"  # ayrıştırılamayan e-postada kararı model değil sistem verir
 TASK = "decision"
 
 
@@ -175,7 +176,18 @@ def decide(
     classifier: Classifier,
 ) -> Decision:
     email.status = EmailStatus.CLASSIFYING
-    result = classifier(email_for_decision(email))
+    if email.parse_problem:
+        # Ayrıştırılamayan e-posta modele gitmez (gerçek posta olabilir, içerik de güvenilmez).
+        result = Classification(
+            routes=[],
+            reasoning="",
+            needs_review=True,
+            review_reason=f"e-posta ayrıştırılamadı: {email.parse_problem}",
+            attempts=0,
+            decided_by=UNPARSED_DECIDER,
+        )
+    else:
+        result = classifier(email_for_decision(email))
     model_name = result.decided_by or classifier.model_name
 
     decision = Decision(

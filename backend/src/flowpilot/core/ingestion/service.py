@@ -77,6 +77,7 @@ def ingest(
         cc_addrs=list(incoming.cc_addrs),
         subject=incoming.subject,
         body_text=incoming.body_text,
+        parse_problem=incoming.parse_problem,
         received_at=incoming.received_at or datetime.now(UTC),
     )
     for position, item in enumerate(incoming.attachments):
@@ -110,19 +111,24 @@ def ingest(
             raise
         return IngestResult(existing, created=False)
 
+    data: dict[str, object] = {
+        "source": source,
+        "message_id": message_id,
+        "attachments": [
+            {"filename": a.filename, "parse_status": a.parse_status.value}
+            for a in email.attachments
+        ],
+    }
+    if incoming.parse_warnings:
+        data["parse_warnings"] = list(incoming.parse_warnings)
+    if incoming.parse_problem:
+        data["parse_problem"] = incoming.parse_problem
     audit.record(
         session,
         actor=audit.SYSTEM,
         action="email.received",
         entity_type="email",
         entity_id=email.id,
-        data={
-            "source": source,
-            "message_id": message_id,
-            "attachments": [
-                {"filename": a.filename, "parse_status": a.parse_status.value}
-                for a in email.attachments
-            ],
-        },
+        data=data,
     )
     return IngestResult(email, created=True)

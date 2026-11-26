@@ -110,7 +110,6 @@ def ingest_new(
                 report.created += 1
             else:
                 report.duplicates += 1
-    report.failed.extend(mailbox.skipped)
     return report
 
 

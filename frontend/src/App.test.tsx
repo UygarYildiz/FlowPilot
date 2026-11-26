@@ -206,6 +206,7 @@ function emailDetailBody(overrides: Record<string, unknown>) {
     body_text: 'Merhaba.',
     received_at: '2026-11-26T10:00:00Z',
     status: 'routed',
+    parse_problem: null,
     attachments: [],
     current_decision: null,
     previous_decisions: [],
@@ -325,4 +326,62 @@ test('önerili ajan çalışmasında not varsa küçük açıklama olarak göste
   renderAt('/eposta/e2')
   expect(await screen.findByText('revizyon uyarısı eklendi')).toBeDefined()
   expect(screen.getByText('Özkan Rulman teklifi')).toBeDefined()
+})
+
+test('ayrıştırılamayan e-postada uyarı, ham ek bağlantısı ve boş gövde bilgisini gösterir', async () => {
+  respond({
+    '/api/auth/me': ADMIN,
+    '/api/counts': COUNTS_WITH_PROCUREMENT,
+    '/api/emails/e2': {
+      status: 200,
+      body: emailDetailBody({
+        status: 'needs_review',
+        body_text: '',
+        parse_problem: 'LookupError: unknown encoding x-mac-turkish',
+        attachments: [
+          {
+            id: 'att1',
+            filename: 'ham-eposta.eml',
+            mime: 'message/rfc822',
+            size: 2048,
+            parse_status: 'unsupported',
+            parse_error: null,
+            text_preview: null,
+            text_truncated: false,
+          },
+        ],
+      }),
+    },
+  })
+  renderAt('/eposta/e2')
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toContain('E-posta tam okunamadı')
+  expect(alert.textContent).toContain('LookupError: unknown encoding x-mac-turkish')
+  const links = screen.getAllByRole('link', { name: 'ham-eposta.eml' })
+  expect(links.length).toBeGreaterThanOrEqual(1)
+  expect(links[0].getAttribute('href')).toBe('/api/emails/e2/attachments/att1')
+  expect(screen.getByText('(gövde boş)')).toBeDefined()
+})
+
+test('kısmi ayrıştırmada email.received olayında parse_warnings uyarısını gösterir', async () => {
+  respond({
+    '/api/auth/me': ADMIN,
+    '/api/counts': COUNTS_WITH_PROCUREMENT,
+    '/api/emails/e2': {
+      status: 200,
+      body: emailDetailBody({
+        events: [
+          {
+            at: '2026-11-26T10:00:00Z',
+            actor: 'system',
+            action: 'email.received',
+            data: { source: 'imap', parse_warnings: ['body: unknown-8bit replace'] },
+          },
+        ],
+      }),
+    },
+  })
+  renderAt('/eposta/e2')
+  expect(await screen.findByText('E-posta alındı')).toBeDefined()
+  expect(screen.getByText('Bazı karakterler okunamadı')).toBeDefined()
 })

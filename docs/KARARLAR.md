@@ -185,3 +185,15 @@
 - Satın Alma ajanı notları: konu türü için iş yok; belgede fiyat listesi / teklif bulunamadı; aynı e-postada ikinci kopya; aynen tekrar teklif (kayıtlı ya da onay bekliyor); okunabilir metin yok.
 **Seçenekler:** `handle()`'ın `AgentResult(drafts, note)` döndürmesi daha açık bir sözleşme olurdu ama her ajanı ve testi değiştirirdi; bağlam üzerinden not, departman koduna isteğe bağlı ve geriye uyumlu bir ek.
 **Sonuçlar:** Notlar ajanın kendi metnidir; ajan hata verirse not değil `error` yazılır. Not yalnızca açıklamadır, akışı (durum, öneri) değiştirmez.
+
+## ADR-021: Ayrıştırılamayan e-posta kaybolmaz, insana gider
+**Tarih:** 2026-11-26 · **Durum:** Kabul edildi
+**Bağlam:** İşleyici ayrıştırılamayan bir e-postayı yalnızca raporlayıp atlıyordu (UID ilerlediği için bir daha gelmiyordu): e-posta sessizce kayboluyordu. En olası neden tanınmayan karakter seti (`get_content()` → `LookupError`). Öneri Neon'dan geldi; tasarımı da Neon eleştirdi.
+**Karar:**
+- `rfc822.parse_rfc822` hoşgörülü: metin parçası çözülemezse baytlar bildirilen (tanınıyorsa) ya da UTF-8 karakter setiyle `errors="replace"` çözülür; bozuk başlık boş sayılır; bozuk kodlanmış ek atlanır; bozuk HTML'de çıkan kadarı alınır. Uyarılar `email.received` olayına `data.parse_warnings` olarak yazılır, e-posta normal akıştan geçer.
+- Bütün metin alanları `clean()`'den geçer: surrogate karakterler (ham 8-bit başlık) ve NUL atılır; PostgreSQL ikisini de reddedip kaydı düşürürdü (Neon'un bulgusu).
+- `parse_or_fallback`: ayrıştırma yine başarısızsa (`compat32` ile başlıklar, RFC 2047 çözülerek) ya da gövdenin görünür karakterlerinin %15'inden fazlası okunamıyorsa ya da kimden/konu/Message-ID'nin hiçbiri yoksa kayıt `parse_problem` ile oluşur ve ham e-posta `ham-eposta.eml` (`message/rfc822`) eki olarak saklanır. IMAP'in iki yolu da bunu kullanır; atlama listesi kalktı.
+- `email.parse_problem` (göç `d7e8f9a0b1c2`) doluysa `decide()` modeli **çağırmaz**: `needs_review`, karar veren `system`, gerekçe "e-posta ayrıştırılamadı: …". Bozuk içerik ve olası gerçek posta modele gitmez. API: `EmailDetail.parse_problem`.
+- Panel (Neon): e-posta sayfasında uyarı kutusu ve ham ekin indirme bağlantısı; geçmişte "Bazı karakterler okunamadı".
+**Seçenekler:** Kısmi çözümlemeyi de insana göndermek; Neon'la birlikte reddedildi: birkaç bozuk karakter yönlendirmeyi bozmaz, eşik büyük bozulmayı yakalar.
+**Sonuçlar:** Hiçbir e-posta atlanmaz; en kötü durumda ham hâliyle "İnsan baksın"a düşer. %15 eşiği ölçümle değil sezgiyle seçildi.

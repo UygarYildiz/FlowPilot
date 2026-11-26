@@ -222,21 +222,26 @@ def test_since_days_with_no_recent_mail_does_not_open_up_old_mail() -> None:
     assert [e.subject for e in mailbox.fetch()] == ["Teklif 3"]
 
 
-def test_unparseable_email_is_reported_and_skipped(monkeypatch: pytest.MonkeyPatch) -> None:
-    from flowpilot.core.ingestion.sources import imap
+def test_unparseable_email_is_kept_raw_not_skipped(monkeypatch: pytest.MonkeyPatch) -> None:
+    # ADR-021: ayrıştırılamayan e-posta kaybolmaz; ham hâli ekte, `parse_problem` dolu.
+    from flowpilot.core.ingestion import rfc822
 
-    real_parse = imap.parse_rfc822
+    real_parse = rfc822.parse_rfc822
 
     def parse(raw: bytes) -> Any:
         if b"Teklif 1" in raw:
             raise LookupError("bilinmeyen karakter seti")
         return real_parse(raw)
 
-    monkeypatch.setattr(imap, "parse_rfc822", parse)
+    monkeypatch.setattr(rfc822, "parse_rfc822", parse)
     conn = FakeConn({1: _raw(1), 2: _raw(2)})
     mailbox = _mailbox(conn)
-    assert [e.subject for e in mailbox.fetch()] == ["Teklif 2"]
-    assert len(mailbox.skipped) == 1 and "UID 1" in mailbox.skipped[0]
+    first, second = list(mailbox.fetch())
+    assert first.parse_problem == "LookupError: bilinmeyen karakter seti"
+    assert first.subject == "Teklif 1" and first.body_text == ""
+    assert [a.filename for a in first.attachments] == ["ham-eposta.eml"]
+    assert first.attachments[0].content == conn.messages[1]
+    assert second.subject == "Teklif 2" and second.parse_problem is None
     assert mailbox.last_uid == 2  # zehirli e-posta her turda yeniden denenmez
 
 

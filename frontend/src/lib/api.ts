@@ -147,6 +147,7 @@ export interface EmailDetail {
   body_text: string
   received_at: string
   status: EmailStatus
+  parse_problem: string | null
   attachments: Attachment[]
   current_decision: Decision | null
   previous_decisions: Decision[]

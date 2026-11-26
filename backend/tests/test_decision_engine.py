@@ -206,6 +206,35 @@ def test_decide_marks_needs_review(session: Session) -> None:
     assert decision.needs_review and decision.routes == []
 
 
+def test_unparseable_email_goes_to_review_without_calling_model(session: Session) -> None:
+    # ADR-021: ayrıştırılamayan e-posta modele gönderilmez (gerçek posta olabilir).
+    from flowpilot.core.ingestion.rfc822 import parse_or_fallback
+
+    raw = (
+        b"From: a@b.example\r\nSubject: =?utf-8?b?xZ5pa2F5ZXQ=?=\r\n"
+        b"Content-Type: text/plain; charset=utf-8\r\n\r\n" + b"\xff" * 80
+    )
+    incoming = parse_or_fallback(raw)
+    assert incoming.parse_problem and "okunamadı" in incoming.parse_problem
+    email = ingest(session, MemoryStorage(), incoming, source="test").email
+    llm = ScriptedLLM()  # çağrılırsa boş listeden pop → IndexError
+
+    decision = decide(session, email, classifier=LLMClassifier(llm, get_registry(), "m"))
+
+    assert llm.calls == 0
+    assert email.status is EmailStatus.NEEDS_REVIEW and decision.routes == []
+    assert decision.model == "system"
+    assert decision.review_reason and decision.review_reason.startswith("e-posta ayrıştırılamadı")
+    assert email.subject == "Şikayet" and email.parse_problem == incoming.parse_problem
+    assert [a.filename for a in email.attachments] == ["ham-eposta.eml"]
+    received = session.scalars(
+        select(AuditEvent).where(
+            AuditEvent.action == "email.received", AuditEvent.entity_id == str(email.id)
+        )
+    ).one()
+    assert received.data["parse_problem"] == email.parse_problem
+
+
 def test_unavailable_model_propagates_instead_of_review() -> None:
     """Kesinti e-postaları manuel incelemeye boğmamalı: hata yukarı çıkar, iş bekler."""
     llm = ScriptedLLM(LLMUnavailableError("kota"))

@@ -306,6 +306,7 @@ def email_detail(email_id: UUID, user: CurrentUser, db: Db, registry: Registry) 
         cc_addrs=email.cc_addrs,
         subject=email.subject,
         body_text=email.body_text,
+        parse_problem=email.parse_problem,
         received_at=email.received_at,
         status=email.status,
         attachments=[

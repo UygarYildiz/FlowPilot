@@ -196,13 +196,17 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
   Rulman teklifi (TK-2611-07) aynen daha önce kaydedilmiş; yeniden önerilmedi"*. Ekte teklif yoksa da "teklif
   bulunamadı" diyor. İşi Neon'la böldük: sistemin arka tarafını ben, ekrandaki kısmı Neon yaptı; birbirimizin
   işini kontrol ettik.
+- **26 Kasım — bozuk e-postalar artık kaybolmuyor:** önceden sistem okuyamadığı bir e-postayı (ör. tanımadığı bir
+  karakter kodlamasıyla yazılmış) sessizce atlıyordu. Artık okuyabildiği kadarını okuyor; birkaç harf bozuksa yerlerine
+  "�" koyup normal şekilde yönlendiriyor. Metnin çoğu okunamıyorsa ya da e-posta hiç açılamıyorsa onu "İnsan baksın"a
+  koyuyor, yapay zekâya göndermiyor ve e-postanın orijinal hâlini ek olarak saklıyor. Panelde kırmızı bir uyarı ve
+  "ham-eposta.eml" indirme bağlantısı çıkıyor. Neon önce tasarımı eleştirdi (beş açık buldu, hepsi kapatıldı), sonra
+  ekran kısmını yaptı.
 
 ## Sırada ne var?
-1. **Senin kararın:** işleyici yalnızca ayrı bir Gmail etiketini ("FlowPilot") izlesin mi? (Gerçek e-postaların
-   sisteme girmemesi için.)
-2. Bozuk karakterli e-postaları kaybetmemek (Neon'un önerisi): okunamayan e-posta "İnsan baksın"a ham hâliyle düşsün.
-3. Sonra: demo hesabı, "demo verisini sıfırla", README ve tanıtım, internete koyma (M6'nın geri kalanı).
-4. **Sonraya not:** panelden "posta kutunu bağla" (her şirket kendi kutusunu bağlasın) v1'de yok.
+1. **Ertelendi (senin kararın):** işleyici yalnızca ayrı bir Gmail etiketini ("FlowPilot") izlesin mi?
+2. Sırada: demo hesabı, "demo verisini sıfırla", README ve tanıtım, internete koyma (M6'nın geri kalanı).
+3. **Sonraya not:** panelden "posta kutunu bağla" (her şirket kendi kutusunu bağlasın) v1'de yok.
 
 ## Senden beklenenler
 - **Test posta kutusu:** yeni bir Gmail hesabı aç (kendi hesabın değil), iki adımlı doğrulamayı aç ve bir

@@ -23,6 +23,10 @@ class IncomingEmail:
     cc_addrs: list[str] = field(default_factory=list)
     received_at: datetime | None = None
     attachments: list[IncomingAttachment] = field(default_factory=list)
+    # Kısmi çözümleme uyarıları (ör. tanınmayan karakter seti); e-posta yine normal akıştan geçer.
+    parse_warnings: list[str] = field(default_factory=list)
+    # Doluysa e-posta ayrıştırılamadı: ham hâli ekte, karar motoru modeli çağırmaz (insana).
+    parse_problem: str | None = None
 
 
 class EmailSource(Protocol):

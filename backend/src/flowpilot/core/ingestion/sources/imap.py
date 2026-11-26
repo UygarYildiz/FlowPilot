@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from email.parser import BytesHeaderParser
 from typing import Any
 
-from flowpilot.core.ingestion.rfc822 import parse_rfc822
+from flowpilot.core.ingestion.rfc822 import parse_or_fallback
 from flowpilot.core.ingestion.types import IncomingEmail
 
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -70,7 +70,7 @@ class ImapSource:
                 parts = self._check(conn.uid("FETCH", uid, "(BODY.PEEK[])"), "FETCH")
                 raw = next((p[1] for p in parts if isinstance(p, tuple)), None)
                 if isinstance(raw, bytes):
-                    yield parse_rfc822(raw)
+                    yield parse_or_fallback(raw)
         finally:
             with contextlib.suppress(Exception):
                 conn.logout()
@@ -135,9 +135,6 @@ class ImapMailbox:
         self._readable = readable
         self._now = now
         self._conn: Any = None
-        # Son fetch'te ayrıştırılamayıp atlanan e-postalar (UID: hata). Zehirli e-posta her turda
-        # yeniden denenmesin diye UID yine ilerler; tüketici bunları raporlar.
-        self.skipped: list[str] = []
         self._uidvalidity: bytes | None = None
         self.last_uid: int | None = None
 
@@ -207,7 +204,6 @@ class ImapMailbox:
         if self._conn is None:
             self.open()
         conn: Any = self._conn
-        self.skipped = []
         last_uid = self.last_uid
         if last_uid is None and self._since_days is None:
             # Geçmişe dokunmama modunda konum hiç belirlenmemiş olamaz; yine de taramak yerine
@@ -233,14 +229,9 @@ class ImapMailbox:
                 continue
             parts = ImapSource._check(conn.uid("FETCH", key, "(BODY.PEEK[])"), "FETCH")
             raw = _payload(parts)
-            incoming: IncomingEmail | None = None
             if raw is not None:
-                try:
-                    incoming = parse_rfc822(raw)
-                except Exception as exc:  # bozuk e-posta: diğerlerini durdurmasın
-                    self.skipped.append(f"UID {uid}: ayrıştırılamadı: {exc}")
-            if incoming is not None:
-                yield incoming
+                # Bozuk e-posta atlanmaz: ham hâliyle kaydedilip insana gider (ADR-021).
+                yield parse_or_fallback(raw)
             # Buraya ancak tüketici bir sonrakini isteyince gelinir: işlenemeyen e-posta atlanmaz.
             self._advance(uid)
 

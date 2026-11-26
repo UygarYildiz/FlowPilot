@@ -61,6 +61,10 @@ export function agentNoProposalText(note: string | null): string {
   return trimmed ? `Ajan öneri üretmedi: ${trimmed}` : 'Ajan öneri üretmedi'
 }
 
+export const PARSE_PROBLEM_TITLE = 'E-posta tam okunamadı'
+export const PARSE_PROBLEM_BODY = 'İçerik ayrıştırılamadığı için ham e-posta ek olarak saklandı:'
+export const PARSE_WARNINGS_LABEL = 'Bazı karakterler okunamadı'
+
 export const UNKNOWN = 'unknown'
 
 export function departmentName(counts: Counts | undefined, key: string): string {

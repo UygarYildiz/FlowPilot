@@ -88,6 +88,8 @@ class Email(Base):
     cc_addrs: Mapped[list[str]] = mapped_column(ARRAY(String(320)), default=list)
     subject: Mapped[str] = mapped_column(Text, default="")
     body_text: Mapped[str] = mapped_column(Text, default="")
+    # Doluysa e-posta ayrıştırılamadı (ham hâli ekte); karar motoru modeli çağırmaz (ADR-021).
+    parse_problem: Mapped[str | None] = mapped_column(Text)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     status: Mapped[EmailStatus] = mapped_column(_enum(EmailStatus), default=EmailStatus.RECEIVED)
