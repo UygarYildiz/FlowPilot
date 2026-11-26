@@ -1,7 +1,8 @@
 """Satın Alma ajanı (v1 kapsamı 3.6; ADR-015, ADR-016).
 
 - `new_quote`: ekteki (yoksa gövdedeki) her belge → çıkar → doğrula → `record_quote`; aynı talebe
-  başka tedarikçi teklifi varsa → `purchase_draft`.
+  başka tedarikçi teklifi varsa → `purchase_draft`. Aynı tedarikçi + teklif no + aynı içerik zaten
+  kayıtlı ya da onay bekliyorsa tekrar önerilmez; farklı içerikse revizyon uyarısıyla önerilir.
 - `price_update`: fiyat listesi → önceki fiyatla fark → `update_supplier_prices`.
 - `order_status_inquiry`, `supplier_complaint`: referansları kayıtlarda ara → `reply_draft`
   (yalnızca taslak, gönderilmez).
@@ -15,7 +16,14 @@ from flowpilot.core.registry import AgentContext, ProposalDraft
 from flowpilot.departments.procurement import internal_request, pricing, replies
 from flowpilot.departments.procurement.comparison import compare
 from flowpilot.departments.procurement.extraction import extract_quote
-from flowpilot.departments.procurement.validation import QuoteData, validate
+from flowpilot.departments.procurement.validation import (
+    Issue,
+    QuoteData,
+    fingerprint,
+    norm_quote_no,
+    norm_supplier,
+    validate,
+)
 from flowpilot.llm import LLMClient
 
 PRIORITY_LABEL = {"low": "düşük", "normal": "normal", "high": "yüksek", "urgent": "acil"}
@@ -62,6 +70,10 @@ def quote_summary(quote: QuoteData) -> str:
         f"{quote.supplier} teklifini kaydet: {len(quote.lines)} kalem, "
         f"{money(_quote_total(quote), quote.currency)}{tail}"
     )
+
+
+def _quote_key(quote: QuoteData) -> tuple[str, str]:
+    return norm_supplier(quote.supplier), norm_quote_no(quote.quote_no)
 
 
 class ProcurementAgent:
@@ -178,6 +190,7 @@ class ProcurementAgent:
 
         drafts: list[ProposalDraft] = []
         quotes: list[QuoteData] = []
+        seen: set[tuple[str, str]] = set()  # aynı e-postada aynı teklifin ikinci kopyası
         for filename, text in sources:
             assert text is not None
             extraction = extract_quote(
@@ -195,19 +208,26 @@ class ProcurementAgent:
                 source_filename=filename,
                 fallback_supplier=f"Bilinmeyen tedarikçi ({sender_domain})",
             )
+            key = (norm_quote_no(quote.quote_no), fingerprint(quote))
+            if (key[0] and key in seen) or self._is_repeat(context, quote):
+                continue
+            seen.add(key)
             quotes.append(quote)
             drafts.append(
                 ProposalDraft("record_quote", quote.model_dump(mode="json"), quote_summary(quote))
             )
 
+        # Taslak yalnızca yeni ya da revize teklif gelen talepler için: tekrarlar yeni bilgi değil.
         for request_no in sorted({q.request_no for q in quotes if q.request_no}):
             current = [q for q in quotes if q.request_no == request_no]
-            known = {(q.supplier, q.quote_no) for q in current}
+            # Revize teklif gelince aynı tedarikçinin eski teklifi karşılaştırmadan çıkar (ad ve
+            # numara farklı yazılmış olabilir).
+            known = {_quote_key(q) for q in current}
             recorded = [
                 QuoteData.model_validate(item)
                 for item in context.tools.call("open_quotes", request_no=request_no)
             ]
-            others = [q for q in recorded if (q.supplier, q.quote_no) not in known]
+            others = [q for q in recorded if _quote_key(q) not in known]
             draft = compare(request_no, current + others)
             if draft is not None:
                 suppliers = sorted({line.chosen.supplier for line in draft.lines})
@@ -220,3 +240,33 @@ class ProcurementAgent:
                     )
                 )
         return drafts
+
+    @staticmethod
+    def _is_repeat(context: AgentContext, quote: QuoteData) -> bool:
+        """Aynı teklif zaten kayıtlı/onay bekliyorsa True: aynı numara ve aynı içerik (içerik
+        birebir aynıysa tedarikçi adı farklı çıkarılmış olabilir, yine tekrardır). Aynı tedarikçi
+        + aynı numara ama farklı içerikse teklife revizyon uyarısı ekler ve False döner.
+        Teklif no yoksa tekrar anlaşılamaz: False."""
+        if not norm_quote_no(quote.quote_no):
+            return False
+        existing = context.tools.call(
+            "find_quote", supplier=quote.supplier, quote_no=quote.quote_no
+        )
+        mine = fingerprint(quote)
+        if any(e["fingerprint"] == mine for e in existing):
+            return True
+        for e in (e for e in existing if e["same_supplier"]):
+            state = "kaydedilmiş" if e["source"] == "recorded" else "kayıt önerisi onay bekliyor"
+            total = money(Decimal(e["total"]), e["currency"]) if e["total"] else "tutar yok"
+            day = ".".join(reversed(e["date"].split("-")))
+            quote.issues.append(
+                Issue(
+                    field="quote_no",
+                    level="warning",
+                    message=(
+                        f"Bu teklif numarası {day} tarihinde farklı içerikle {state} ({total}): "
+                        "revizyon olabilir, eskisini kontrol edin"
+                    ),
+                )
+            )
+        return False

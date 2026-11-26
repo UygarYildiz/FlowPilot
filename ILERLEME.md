@@ -186,15 +186,18 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
   sıradaki e-postalara geçiyor. Üç denemede de olmazsa e-posta "İnsan baksın"a gidiyor. E-postanın "Geçmiş"inde
   "İkinci görüş alınamadı, yeniden denenecek" satırı görünüyor. Bu tasarımı yazmadan önce Neon'a inceletip
   onaylattım; Neon'un önerisiyle "aynı anda çok e-posta varsa her biri ayrı ayrı beklemesin" kuralı da eklendi.
-- **Fark ettiğim bir eksik:** aynı teklif ikinci kez gelince ajan bunu fark etmeden yeniden "kaydet" öneriyor.
-  Denemeden sonra düzelteceğim; o öneriyi şimdilik onaylama.
+- **26 Kasım — aynı teklif iki kez kaydedilmiyor:** bir tedarikçi aynı teklifi tekrar gönderirse ajan artık bunu
+  fark ediyor ve ikinci bir "kaydet" önerisi çıkarmıyor. Tedarikçi aynı numarayla fiyatı, teslim süresini ya da
+  geçerlilik tarihini değiştirip gönderirse "revizyon olabilir, eskisini kontrol edin" uyarısıyla öneriyor.
+  Neon'un katkısı: yapay zekâ tedarikçi adını bazen kısa ("Özkan Rulman"), bazen uzun ("… San. ve Tic. Ltd. Şti.")
+  yazabiliyor; numara da "TK-2611-07" ya da "TK 2611 07" olabiliyor. Sistem bunları aynı sayıyor.
 
 ## Sırada ne var?
-1. **Gerçek denemeyi bitirmek:** kalan üç kurgusal e-posta (şikâyet, iç talep, ödeme bildirimi).
-2. **Aynı teklifin ikinci kez kaydedilmesini önlemek.**
+1. **Senin kararın:** ajan öneri çıkarmadığında (ör. aynı teklif tekrar geldiğinde) panelde nedenini yazan kısa bir
+   "ajan notu". Sistemin çekirdeğinde küçük bir değişiklik; bu yüzden önce sana soruyorum.
+2. Bozuk karakterli e-postaları kaybetmemek (Neon'un önerisi): okunamayan e-posta "İnsan baksın"a ham hâliyle düşsün.
 3. Sonra: demo hesabı, "demo verisini sıfırla", README ve tanıtım, internete koyma (M6'nın geri kalanı).
-4. **Sonraya not:** panelden "posta kutunu bağla" (her şirket kendi kutusunu bağlasın) v1'de yok: bu, şifreleri
-   güvenle saklamayı ve birden çok şirketi ayırmayı gerektiriyor. v1'de kutu ayar dosyasından bağlanıyor.
+4. **Sonraya not:** panelden "posta kutunu bağla" (her şirket kendi kutusunu bağlasın) v1'de yok.
 
 ## Senden beklenenler
 - **Test posta kutusu:** yeni bir Gmail hesabı aç (kendi hesabın değil), iki adımlı doğrulamayı aç ve bir

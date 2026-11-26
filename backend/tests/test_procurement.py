@@ -26,7 +26,7 @@ from flowpilot.core.models import (
     User,
     UserRole,
 )
-from flowpilot.core.proposals import approve, run_agent
+from flowpilot.core.proposals import approve, reject, run_agent
 from flowpilot.core.registry import DepartmentRegistry
 from flowpilot.core.storage import MemoryStorage
 from flowpilot.departments import procurement
@@ -221,7 +221,7 @@ def _email(session: Session, filename: str, sender: str) -> Route:
         message_id=f"<{uuid.uuid4()}@x.example>",
         from_addr=sender,
         subject="SAT-2026-031 fiyat teklifimiz",
-        body_text="Teklifimiz ektedir.",
+        body_text=f"Teklifimiz ektedir. (gönderim {uuid.uuid4().hex[:6]})",  # ayrı e-posta
         attachments=[
             IncomingAttachment(
                 filename, "application/octet-stream", (ATTACHMENTS / filename).read_bytes()
@@ -308,10 +308,165 @@ def test_agent_proposes_quotes_and_draft_after_first_quote_is_recorded(
         session, _email(session, ANADOLU_FILE, "teklif@anadolurulman.example"), registry=registry
     )
     assert run is not None and [p.type for p in run.proposals] == ["record_quote", "purchase_draft"]
-    draft = run.proposals[1]
+    anadolu_record, draft = run.proposals
     assert draft.summary.startswith("SAT-2026-031 için satın alma taslağı: 3 kalem")
     assert approve(session, draft, user=admin, registry=registry).status is ProposalStatus.EXECUTED
     stored = session.scalars(select(PurchaseDraft)).one()
     assert stored.request_no == "SAT-2026-031" and stored.lines[0]["chosen"]["supplier"]
     # Araçlar hiçbir şey yazmadı: hâlâ tek teklif kayıtlı (Anadolu'nun kaydı onay bekliyor).
     assert session.scalar(select(func.count()).select_from(Quote)) == 1
+
+    # 3. e-posta: Anadolu teklifi aynen tekrar geldi (kaydı onay bekliyor) → tekrar, öneri yok.
+    run = run_agent(
+        session, _email(session, ANADOLU_FILE, "teklif@anadolurulman.example"), registry=registry
+    )
+    assert run is not None and run.status.value == "succeeded" and run.proposals == []
+
+    # 4. e-posta: Özkan teklifi aynen tekrar geldi (zaten kayıtlı) → tekrar; yeni taslak da yok.
+    run = run_agent(
+        session, _email(session, OZKAN_FILE, "satis@ozkanrulman.example"), registry=registry
+    )
+    assert run is not None and run.proposals == []
+    assert session.scalar(select(func.count()).select_from(Quote)) == 1
+
+    # 5. Bekleyen Anadolu kaydı reddedildi; teklif yeniden gelirse tekrar sayılmaz, yine önerilir.
+    reject(session, anadolu_record, user=admin, reason="yanlış belge sanıldı")
+    run = run_agent(
+        session, _email(session, ANADOLU_FILE, "teklif@anadolurulman.example"), registry=registry
+    )
+    assert run is not None and [p.type for p in run.proposals] == ["record_quote", "purchase_draft"]
+
+
+def test_same_quote_number_with_different_content_is_flagged_as_revision() -> None:
+    from types import SimpleNamespace
+
+    from flowpilot.departments.procurement.agent import ProcurementAgent
+    from flowpilot.departments.procurement.validation import QuoteData, fingerprint
+
+    quote = QuoteData.model_validate(
+        {
+            "source_filename": "t.pdf",
+            "supplier": "Özkan Rulman",
+            "quote_no": "TK-1",
+            "currency": "TRY",
+            "total": "100.00",
+            "lines": [
+                {"product_code": "A", "quantity": "1", "unit_price": "100", "line_total": "100"}
+            ],
+        }
+    )
+    same_content = quote.model_copy(update={"total": Decimal("100.0")})  # biçim farkı içerik değil
+    assert fingerprint(same_content) == fingerprint(quote)
+
+    def ctx(existing: list[dict]) -> SimpleNamespace:
+        return SimpleNamespace(tools=SimpleNamespace(call=lambda name, **kw: existing))
+
+    old = {
+        "source": "recorded",
+        "date": "2026-11-20",
+        "total": "90.00",
+        "currency": "TRY",
+        "same_supplier": True,
+    }
+    revised = [{**old, "fingerprint": "baska"}]
+    assert not ProcurementAgent._is_repeat(ctx(revised), quote)  # type: ignore[arg-type]
+    [issue] = quote.issues
+    assert (
+        issue.level == "warning" and "20.11.2026" in issue.message and "90,00 TRY" in issue.message
+    )
+
+    exact = [{**old, "fingerprint": fingerprint(quote)}]
+    assert ProcurementAgent._is_repeat(ctx(exact), quote)  # type: ignore[arg-type]
+
+    no_number = quote.model_copy(update={"quote_no": None, "issues": []})
+    assert not ProcurementAgent._is_repeat(ctx(exact), no_number)  # type: ignore[arg-type]
+
+    other_supplier = [{**old, "fingerprint": "baska", "same_supplier": False}]
+    fresh = quote.model_copy(update={"issues": []})
+    assert not ProcurementAgent._is_repeat(ctx(other_supplier), fresh)  # type: ignore[arg-type]
+    assert fresh.issues == []  # başka tedarikçinin aynı numarası revizyon değil
+
+
+def test_normalization_and_fingerprint_rules() -> None:
+    from datetime import date
+
+    from flowpilot.departments.procurement.validation import (
+        QuoteData,
+        fingerprint,
+        norm_quote_no,
+        norm_supplier,
+    )
+
+    assert norm_supplier("Özkan Rulman San. ve Tic. Ltd. Şti.") == norm_supplier("ÖZKAN RULMAN")
+    assert norm_supplier("İSTANBUL Hidrolik A.Ş.") == norm_supplier("istanbul hidrolik")
+    assert norm_quote_no("TK-2611-07") == norm_quote_no("tk 2611/07") == "tk261107"
+
+    base = QuoteData.model_validate(
+        {
+            "source_filename": "a.pdf",
+            "supplier": "X",
+            "quote_no": "1",
+            "valid_until": "2026-12-01",
+            "lines": [
+                {"product_code": "A", "quantity": "1", "unit_price": "5"},
+                {"product_code": "B", "quantity": "2", "unit_price": "7"},
+            ],
+        }
+    )
+    reordered = base.model_copy(update={"lines": list(reversed(base.lines))})
+    assert fingerprint(reordered) == fingerprint(base)  # satır sırası önemsiz
+    extended = base.model_copy(update={"valid_until": date(2026, 12, 15)})
+    assert fingerprint(extended) != fingerprint(base)  # geçerlilik uzatıldı = revizyon
+    with_request = base.model_copy(update={"request_no": "SAT-2026-031"})
+    assert fingerprint(with_request) != fingerprint(base)
+
+
+def test_two_copies_of_the_same_quote_in_one_email_give_one_proposal(
+    session: Session, llm: FakeLLM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from flowpilot.departments.procurement import validation
+
+    real_validate = validation.validate
+    monkeypatch.setattr(
+        "flowpilot.departments.procurement.agent.validate",
+        lambda *a, **k: real_validate(*a, **{**k, "today": TODAY}),
+    )
+    copy = "kopya-" + OZKAN_FILE
+    sender = "satis@ozkanrulman.example"
+    llm.add(
+        TASK,
+        build_prompt(
+            sender=sender,
+            subject="SAT-2026-031 fiyat teklifimiz",
+            filename=copy,
+            text=text_of(OZKAN_FILE),
+        ),
+        OZKAN,
+    )
+    content = (ATTACHMENTS / OZKAN_FILE).read_bytes()
+    incoming = IncomingEmail(
+        message_id=f"<{uuid.uuid4()}@x.example>",
+        from_addr=sender,
+        subject="SAT-2026-031 fiyat teklifimiz",
+        body_text="Teklifimiz ektedir.",
+        attachments=[
+            IncomingAttachment(OZKAN_FILE, "application/pdf", content),
+            IncomingAttachment(copy, "application/pdf", content),
+        ],
+    )
+    email = ingest(session, MemoryStorage(), incoming, source="test").email
+    decision = Decision(email=email, model="m", prompt_version="v", needs_review=False, attempts=1)
+    route = Route(
+        position=0, department="procurement", intent="new_quote", priority=Priority.NORMAL,
+        confidence=0.95,
+    )  # fmt: skip
+    decision.routes.append(route)
+    session.add(decision)
+    email.current_decision = decision
+    email.status = EmailStatus.ROUTED
+    session.flush()
+    registry = DepartmentRegistry(
+        procurement.with_agent(lambda: llm) if d.key == "procurement" else d for d in DEPARTMENTS
+    )
+    run = run_agent(session, route, registry=registry)
+    assert run is not None and [p.type for p in run.proposals] == ["record_quote"]

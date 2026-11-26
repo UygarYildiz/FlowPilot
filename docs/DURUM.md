@@ -45,8 +45,9 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
    sınırsız); kademe ikinci görüş alınamazsa `ClassificationDeferred` → e-posta `received` kalır, `classify_pending`
    kuyruğu durdurmaz, `email.classification_deferred` denetim olayı sayılır, 3 ertelemeden sonra SubQ önerisiyle
    `needs_review`; devre kesici (45 sn); bekleyen iş varsa işleyici 300 yerine 60 sn bekler. Neon tasarımı onayladı.
-   **Bulgu:** aynı teklif (TK-2611-07) dev DB'de zaten kayıtlıyken ajan yeniden `record_quote` önerdi; tekrar teklif
-   tespiti yok (aynı tedarikçi + teklif no). Düzeltilmeli (Satın Alma ajanı; çekirdeğe dokunmadan).
+   **Bulgu → çözüldü (ADR-019):** tekrar teklif tespiti (yalnızca Satın Alma paketi): `find_quote`
+   aracı (kayıtlı + uygulanmamış `record_quote` önerileri), normalize teklif no, parmak izi (içerik), sadeleştirilmiş
+   tedarikçi adı. Aynen tekrar → öneri yok; aynı no farklı içerik → revizyon uyarılı `record_quote`.
    **Gece kesintisi:** IMAP kopmalarında işleyici yeniden bağlandı; sonra DB bağlantısı kopunca çöktü. Düzeltildi:
    `pool_pre_ping`, işleyici DB hatasında bekleyip yeniden dener, kaldığı yer `mailbox_cursor` tablosunda
    (göç `5542274f50cf`), UID ancak e-posta işlenince ilerler.
@@ -60,6 +61,9 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
 5. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
 
 ## Açık sorular
+- **Ajan notu (kullanıcıya soruldu, ADR-004):** ajan 0 öneri döndürünce (tekrar teklif, teklif olmayan belge) panel
+  nedenini göstermiyor. Neon önerisi: `AgentContext`'e not ekleme + `agent.ran` olayının `data.note`'u (panel
+  `EmailPage.tsx` bunu zaten gösteriyor) + sağ panelde 0 önerili çalışmada not. Çekirdek sözleşme değişikliği.
 - Canlı demonun barındırılacağı yer: ADR-009 Render diyor; kullanıcı yayını gerçek posta denemesinden sonraya bıraktı.
 - Panelden posta kutusu bağlama (kullanıcının "insanlar mailini bağlayınca" fikri): v1 tek şirket/tek kutu, `.env`'den.
   Panelden bağlama şifre saklama ve çok kiracılık ister (v1 kapsam dışı) → `YOL_HARITASI` "Sonrası".
@@ -77,7 +81,7 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
   Bilgisayar yeniden başlayınca Docker açılmıyor → panel girişi "sunucu hatası" (2026-11-25). İşleyici de yeniden başlatılmalı.
 - IMAP: Gmail'e giriş ve IDLE gerçek sunucuda doğrulandı; e-postanın uçtan uca işlenmesi henüz gerçek kutuda görülmedi.
 - Commit edilmemiş: mevcutlara dokunmama, kaldığı yerden devam, DB kesintisine dayanıklılık (göç `5542274f50cf`,
-  dev DB'ye uygulandı) + Neon'un 4 düzeltmesi: commit b1125f1. Gemini dayanıklılığı (ADR-018) Neon'ca doğrulandı ve commit edildi; 148 test.
+  dev DB'ye uygulandı) + Neon'un 4 düzeltmesi: commit b1125f1. Gemini dayanıklılığı (ADR-018) commit 458b870; tekrar teklif (ADR-019) 151 test, Neon doğruladı.
 - Neon önerisi (sonraya): ayrıştırılamayan e-posta şimdi yalnızca raporlanıp atlanıyor. `rfc822.py` `part.get_content()`
   bilinmeyen karakter setinde `LookupError` verir → `errors="replace"` yedeği; yine olmazsa ham .eml ekli `needs_review`.
 - **Ekip masası (2026-11-26):** `ekip/` (Neon = Antigravity ajanı, yalnızca inceler/raporlar; `.git/info/exclude`'da,

@@ -5,6 +5,8 @@ Hiçbir değer düzeltilmez ya da tahmin edilmez. Tutmayan alan `Issue` ile işa
 - `warning`: katalogda yok, süresi geçmiş, tedarikçi adı yok → bilgi.
 """
 
+import hashlib
+import json
 import re
 from contextlib import suppress
 from datetime import date
@@ -56,6 +58,65 @@ class QuoteData(BaseModel):
 
     def flagged(self, field: str) -> bool:
         return any(i.field == field and i.level == "error" for i in self.issues)
+
+
+def _num(value: Decimal | None) -> str | None:
+    return None if value is None else format(value.normalize(), "f")
+
+
+_TR_LOWER = str.maketrans({"İ": "i", "I": "ı"})
+# Şirket türü ekleri: "Özkan Rulman San. ve Tic. Ltd. Şti." ile "Özkan Rulman" aynı tedarikçi.
+_COMPANY_WORDS = {
+    "san", "sanayi", "tic", "ticaret", "ve", "ltd", "şti", "sti", "a", "ş", "as", "aş",
+    "inc", "co", "llc", "gmbh",
+}  # fmt: skip
+
+
+def _fold(text: str | None) -> str:
+    return (text or "").translate(_TR_LOWER).casefold()
+
+
+def norm_supplier(name: str | None) -> str:
+    words = re.sub(r"[^\w\s]", " ", _fold(name)).split()
+    while words and words[-1] in _COMPANY_WORDS:
+        words.pop()
+    return " ".join(words)
+
+
+def norm_quote_no(value: str | None) -> str:
+    """ "TK-2611-07", "TK 2611 07" ve "tk/2611.07" aynı numara."""
+    return re.sub(r"[^0-9a-zçğıöşü]", "", _fold(value))
+
+
+def fingerprint(quote: QuoteData) -> str:
+    """Teklifin içeriği (tedarikçi adı ve teklif no hariç): para birimi, talep no, geçerlilik,
+    ara toplam/KDV/toplam ve satırlar (kod, kodsuzsa açıklama, miktar, birim, fiyat, tutar,
+    termin; sıradan bağımsız). Aynı numara + aynı parmak izi = aynı teklif tekrar gelmiş;
+    geçerlilik ya da termin değişikliği revizyondur."""
+    lines = sorted(
+        json.dumps(
+            [
+                _fold(line.product_code),
+                "" if line.product_code else " ".join(_fold(line.description).split()),
+                _num(line.quantity),
+                _fold(line.unit),
+                _num(line.unit_price),
+                _num(line.line_total),
+                line.lead_time_days,
+            ]
+        )
+        for line in quote.lines
+    )
+    content = {
+        "currency": (quote.currency or "").upper(),
+        "request_no": norm_quote_no(quote.request_no),
+        "valid_until": quote.valid_until.isoformat() if quote.valid_until else None,
+        "subtotal": _num(quote.subtotal),
+        "vat": _num(quote.vat),
+        "total": _num(quote.total),
+        "lines": lines,
+    }
+    return hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
 
 
 def _variants(token: str) -> set[Decimal]:
