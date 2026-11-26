@@ -221,6 +221,16 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
   görünüyor. Şifreler şifrelenmiş saklanıyor, hiçbir ekranda görünmüyor. Kodu Neon yazdı; ben denetimde üç sorun buldum ve
   düzelttirdim: kayıtlı şifre başka bir sunucuya gönderilebiliyordu, bir test sonsuza kadar takılıyordu, yanıt vermeyen tek
   bir sunucu bütün kutuların izlenmesini durdurabiliyordu.
+
+## Sırada ne var?
+1. Çalışan işleyiciyi yeni kodla yeniden başlatmak (şu an sabahki eski kodla çalışıyor; senin onayınla).
+2. **Ertelendi (senin kararın):** gerçek e-postaların sisteme girmemesi için yalnızca ayrı bir Gmail etiketini
+   ("FlowPilot") izlemek. Artık bunu panelden de yapabilirsin: kutuyu eklerken klasör olarak etiketin adını yaz.
+3. Sonra: README ve tanıtım (senin isteğinle sonraya), sürüm notu `v1.0.0`, internete koyma (M6'nın geri kalanı).
+4. **Sonraya not:** her şirketin kendi hesabıyla kendi kutusunu bağladığı çok şirketli kurulum ve "Google ile bağla"
+   düğmesi v1'de yok.
+
+## Senden beklenenler
 - **Test posta kutusu:** yeni bir Gmail hesabı aç (kendi hesabın değil), iki adımlı doğrulamayı aç ve bir
   "uygulama şifresi" al (Google Hesabı → Güvenlik → Uygulama şifreleri). `backend/.env` dosyasına sen yaz;
   ben şifre girmiyorum: `FLOWPILOT_IMAP_HOST=imap.gmail.com`, `FLOWPILOT_IMAP_USER=<yeni adres>`,
