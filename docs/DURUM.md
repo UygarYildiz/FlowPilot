@@ -76,7 +76,8 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
    (`FLOWPILOT_ENCRYPTION_KEY`, yoksa `secret_key`'den HKDF); `.env` kutusu salt-okunur geriye uyumlu; demo modunda kapalı.
    3 adım: (1) arka uç — Neon yazdı (`mailbox` tablosu, göç `e1f2a3b4c5d6` dev DB'ye uygulandı, `core/crypto.py`,
    `core/mailboxes.py`, `/api/mailboxes*`); denetim: 185 test temiz, 🔧 kayıtlı şifre `host` değiştirilerek başka
-   sunucuya gönderilebiliyordu → Neon düzeltti, doğrulandı, commit (ADR-024). (2) panel ekranı — Neon'da. (3) işleyici bütün etkin kutuları izler + durum
+   sunucuya gönderilebiliyordu → Neon düzeltti, doğrulandı, commit (ADR-024). (2) panel ekranı (`/ayarlar/posta-kutulari`) — Neon yazdı,
+   Claude tarayıcıda denedi (sağlayıcı seçimi, `imap.invalid` sınama hatası, ekle/sil, şifre denetim kaydında yok), commit. (3) işleyici bütün etkin kutuları izler + durum
    alanları; klasör adı tırnaklama/UTF-7. README/GIF, CHANGELOG `v1.0.0`, yayın bundan sonra (kullanıcı: README sonra).
    Kullanıcının işleyicisi 12:48'den beri eski kodla çalışıyor (`flowpilot.exe` kilidi → `uv run --no-sync`); 3. adım
    sonrası yeniden başlatılmalı.

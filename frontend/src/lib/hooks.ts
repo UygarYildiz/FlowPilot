@@ -8,6 +8,8 @@ export const keys = {
   emails: ['emails'] as const,
   email: (id: string) => ['email', id] as const,
   audit: ['audit'] as const,
+  mailboxes: ['mailboxes'] as const,
+  mailboxPresets: ['mailboxPresets'] as const,
 }
 
 export function useMe() {

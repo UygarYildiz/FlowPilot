@@ -147,6 +147,69 @@ export interface AuditItem {
   data: Record<string, unknown>
 }
 
+export interface MailboxPreset {
+  key: string
+  label: string
+  host: string
+  port: number
+  folder: string
+  help_url: string | null
+  note: string
+}
+
+export interface Mailbox {
+  id: string | null
+  source: 'db' | 'env'
+  name: string
+  host: string
+  port: number
+  username: string
+  folder: string
+  enabled: boolean
+  has_password: boolean
+  last_checked_at: string | null
+  last_success_at: string | null
+  last_error: string | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface MailboxCreateInput {
+  name: string
+  host: string
+  port: number
+  username: string
+  password: string
+  folder: string
+  enabled: boolean
+}
+
+export interface MailboxUpdateInput {
+  name?: string
+  host?: string
+  port?: number
+  username?: string
+  password?: string
+  folder?: string
+  enabled?: boolean
+}
+
+export interface MailboxTestInput {
+  id?: string
+  host: string
+  port: number
+  username: string
+  password: string
+  folder: string
+}
+
+export interface MailboxTestResult {
+  ok: boolean
+  message_count: number | null
+  folders: string[] | null
+  error: string | null
+}
+
 export interface EmailDetail {
   id: string
   message_id: string
@@ -212,6 +275,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 const post = <T>(path: string, body: unknown) =>
   request<T>(path, { method: 'POST', body: JSON.stringify(body) })
 
+const patch = <T>(path: string, body: unknown) =>
+  request<T>(path, { method: 'PATCH', body: JSON.stringify(body) })
+
 export const api = {
   authConfig: () => request<AuthConfig>('/api/auth/config'),
   me: () => request<User>('/api/auth/me'),
@@ -243,4 +309,10 @@ export const api = {
   },
   attachmentUrl: (emailId: string, attachmentId: string) =>
     `/api/emails/${emailId}/attachments/${attachmentId}`,
+  mailboxPresets: () => request<MailboxPreset[]>('/api/mailboxes/presets'),
+  mailboxes: () => request<{ items: Mailbox[] }>('/api/mailboxes'),
+  createMailbox: (body: MailboxCreateInput) => post<Mailbox>('/api/mailboxes', body),
+  updateMailbox: (id: string, body: MailboxUpdateInput) => patch<Mailbox>(`/api/mailboxes/${id}`, body),
+  deleteMailbox: (id: string) => request<void>(`/api/mailboxes/${id}`, { method: 'DELETE' }),
+  testMailbox: (body: MailboxTestInput) => post<MailboxTestResult>('/api/mailboxes/test', body),
 }

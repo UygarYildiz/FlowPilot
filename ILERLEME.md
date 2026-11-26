@@ -218,7 +218,9 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
   uğraşmadan panelden bir ya da birkaç posta kutusu (ör. satinalma@, finans@) bağlayabilecek: sağlayıcıyı seçer (Gmail,
   Yandex, iCloud ya da diğer), adresi ve uygulama şifresini yazar, "Sına" der. Şifre veritabanında şifrelenmiş saklanıyor
   ve hiçbir ekranda görünmüyor. Üç adımın ilki (arka taraf) yazıldı; denetimde bir güvenlik açığı buldum (sunucu adresi
-  değiştirilerek kayıtlı şifre başka bir sunucuya gönderilebiliyordu), Neon düzeltti, ben doğruladım. Şimdi ekran kısmı yapılıyor.
+  değiştirilerek kayıtlı şifre başka bir sunucuya gönderilebiliyordu), Neon düzeltti, ben doğruladım. Ekran da hazır: sol menüde "Posta kutuları";
+  denedim, sağlayıcı seçince ayarlar kendiliğinden doluyor, "Bağlantıyı sına" yanlış sunucuda anlaşılır bir hata veriyor.
+  Son adım (sürüyor): sistemin panelden eklenen bütün kutuları kendiliğinden izlemesi.
 
 ## Sırada ne var?
 1. **Ertelendi (senin kararın):** işleyici yalnızca ayrı bir Gmail etiketini ("FlowPilot") izlesin mi?

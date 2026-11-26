@@ -4,7 +4,7 @@ import { Navigate, NavLink, Outlet, useNavigate } from 'react-router'
 import DemoResetControl from '../components/DemoResetControl'
 import { api, ApiError, type DemoResetResult } from '../lib/api'
 import { keys, useCounts, useMe } from '../lib/hooks'
-import { demoResetSuccessText, deptColor } from '../lib/text'
+import { demoResetSuccessText, deptColor, MAILBOX_TEXT } from '../lib/text'
 
 function NavItem({
   to,
@@ -88,6 +88,9 @@ export default function Layout() {
             />
           )}
           {isAdmin && <NavItem to="/denetim" label="Denetim kaydı" />}
+          {isAdmin && !user.demo_mode && (
+            <NavItem to="/ayarlar/posta-kutulari" label={MAILBOX_TEXT.navLabel} />
+          )}
         </nav>
         <nav className="flex flex-col gap-0.5" aria-label="Departmanlar">
           <p className="px-3 pb-1 text-sm text-steel">Departmanlar</p>

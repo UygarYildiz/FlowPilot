@@ -5,6 +5,7 @@ import EmailPage from './pages/EmailPage'
 import Inbox from './pages/Inbox'
 import Layout from './pages/Layout'
 import Login from './pages/Login'
+import Mailboxes from './pages/Mailboxes'
 
 export const routes: RouteObject[] = [
   { path: '/giris', element: <Login /> },
@@ -15,6 +16,7 @@ export const routes: RouteObject[] = [
       { path: 'inceleme', element: <Inbox mode="review" /> },
       { path: 'onay', element: <Inbox mode="approval" /> },
       { path: 'denetim', element: <AuditLog /> },
+      { path: 'ayarlar/posta-kutulari', element: <Mailboxes /> },
       { path: 'departman/:key', element: <Inbox mode="department" /> },
       { path: 'eposta/:id', element: <EmailPage /> },
     ],

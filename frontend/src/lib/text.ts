@@ -35,6 +35,10 @@ const actionLabel: Record<string, string> = {
   'proposal.rejected': 'Öneri reddedildi',
   'proposal.executed': 'Öneri uygulandı',
   'proposal.failed': 'Öneri uygulanırken hata oldu',
+  'mailbox.created': 'Posta kutusu eklendi',
+  'mailbox.updated': 'Posta kutusu güncellendi',
+  'mailbox.deleted': 'Posta kutusu silindi',
+  'mailbox.tested': 'Posta kutusu bağlantısı sınandı',
 }
 
 export const proposalStatusLabel: Record<ProposalStatus, string> = {
@@ -77,6 +81,56 @@ export const DEMO_RESET_PENDING = 'Sıfırlanıyor…'
 export function demoResetSuccessText(emails: number, proposals: number): string {
   return `Demo verisi sıfırlandı: ${emails} e-posta, ${proposals} öneri yüklendi.`
 }
+
+export const MAILBOX_TEXT = {
+  navLabel: 'Posta kutuları',
+  pageTitle: 'Posta kutuları',
+  pageSubtitle: 'Gelen e-postaların izleneceği IMAP posta kutularını bağlayın ve bağlantıyı sınayın.',
+  forbidden: 'Bu sayfa yalnızca yöneticilere açıktır.',
+  demoBlocked: 'Posta kutusu ayarları demo modunda kapalıdır.',
+  loading: 'Posta kutuları yükleniyor…',
+  emptyList: 'Henüz kayıtlı posta kutusu yok. Aşağıdaki formdan ilk kutuyu ekleyebilirsiniz.',
+  envBadge: 'ayar dosyasından, panelden değiştirilemez',
+  enabledLabel: 'Etkin',
+  disabledLabel: 'Kapalı',
+  neverChecked: 'Henüz kontrol edilmedi',
+  lastSuccessPrefix: 'Son başarılı kontrol:',
+  lastErrorPrefix: 'Son hata:',
+  editButton: 'Düzenle',
+  deleteButton: 'Sil',
+  addHeading: 'Yeni posta kutusu ekle',
+  editHeading: 'Posta kutusunu düzenle',
+  cancelEdit: 'Düzenlemeden vazgeç',
+  providerLabel: 'E-posta sağlayıcısı',
+  helpLinkLabel: 'Uygulama şifresi nasıl alınır?',
+  nameLabel: 'Görünen ad',
+  namePlaceholder: 'Örn. Satın Alma',
+  usernameLabel: 'E-posta adresi',
+  usernamePlaceholder: 'ornek@firma.com',
+  hostLabel: 'IMAP sunucusu',
+  hostPlaceholder: 'imap.gmail.com',
+  portLabel: 'Port',
+  passwordLabel: 'Uygulama şifresi',
+  passwordEditHint: 'Boş bırakılırsa mevcut şifre korunur',
+  passwordRequiredOnChange: 'Sunucu ya da kullanıcı adı değişti: uygulama şifresini yeniden girin.',
+  passwordRequiredOnCreate: 'Uygulama şifresi zorunludur.',
+  folderLabel: 'Klasör',
+  folderCustomOption: 'Elle klasör adı gir…',
+  enabledFieldLabel: 'Bu posta kutusunu izle (etkin)',
+  testButton: 'Bağlantıyı sına',
+  testingButton: 'Sınanıyor…',
+  saveButton: 'Kaydet',
+  savingButton: 'Kaydediliyor…',
+  savedNotice: 'Posta kutusu kaydedildi.',
+  deletedNotice: 'Posta kutusu silindi.',
+  deleteTitle: 'Posta kutusunu sil',
+  deleteBody: 'Kutu silinir; daha önce gelen e-postalar kalır.',
+  deleteConfirm: 'Sil',
+  deleteCancel: 'Vazgeç',
+  deleting: 'Siliniyor…',
+  testConnectedNoCount: 'Bağlandı.',
+  testConnected: (folder: string, count: number) => `Bağlandı: ${folder}'ta ${count} e-posta`,
+} as const
 
 export const UNKNOWN = 'unknown'
 
