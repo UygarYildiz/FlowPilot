@@ -15,6 +15,7 @@ from flowpilot.api.schemas import (
     MailboxUpdateIn,
 )
 from flowpilot.config import get_settings
+from flowpilot.core.ingestion.sources.imap import cursor_key
 from flowpilot.core.mailboxes import (
     MAILBOX_PRESETS,
     MailboxDuplicateError,
@@ -22,6 +23,7 @@ from flowpilot.core.mailboxes import (
     MailboxValidationError,
     create_mailbox,
     delete_mailbox,
+    import_env_mailbox,
     list_mailboxes,
     test_mailbox_params,
     test_saved_mailbox,
@@ -32,7 +34,7 @@ from flowpilot.core.models import Mailbox
 mailboxes_router = APIRouter(prefix="/mailboxes", tags=["mailboxes"])
 
 
-def _to_out(mb: Mailbox) -> MailboxOut:
+def _to_out(mb: Mailbox, *, in_env: bool = False) -> MailboxOut:
     return MailboxOut(
         id=mb.id,
         source="db",
@@ -43,6 +45,7 @@ def _to_out(mb: Mailbox) -> MailboxOut:
         folder=mb.folder,
         enabled=mb.enabled,
         has_password=bool(mb.password_encrypted),
+        in_env=in_env,
         last_checked_at=mb.last_checked_at,
         last_success_at=mb.last_success_at,
         last_error=mb.last_error,
@@ -65,7 +68,15 @@ def _env_mailbox_out() -> MailboxOut | None:
         folder=settings.imap_folder.strip() or "INBOX",
         enabled=True,
         has_password=bool(settings.imap_password),
+        in_env=True,
     )
+
+
+def _env_key() -> str | None:
+    env_item = _env_mailbox_out()
+    if env_item is None:
+        return None
+    return cursor_key(env_item.host, env_item.username, env_item.folder)
 
 
 @mailboxes_router.get("/presets")
@@ -86,12 +97,44 @@ def mailbox_presets(_user: MailboxAdmin) -> list[MailboxPresetOut]:
 
 @mailboxes_router.get("")
 def get_mailboxes(_user: MailboxAdmin, db: Db) -> MailboxListOut:
-    items: list[MailboxOut] = []
+    db_rows = list_mailboxes(db)
+    db_keys = {cursor_key(mb.host, mb.username, mb.folder) for mb in db_rows}
     env_item = _env_mailbox_out()
-    if env_item is not None:
+    env_key = _env_key()
+
+    items: list[MailboxOut] = []
+    if env_item is not None and env_key not in db_keys:
         items.append(env_item)
-    items.extend(_to_out(mb) for mb in list_mailboxes(db))
+    items.extend(
+        _to_out(
+            mb,
+            in_env=(env_key is not None and cursor_key(mb.host, mb.username, mb.folder) == env_key),
+        )
+        for mb in db_rows
+    )
     return MailboxListOut(items=items)
+
+
+@mailboxes_router.post("/import-env", status_code=status.HTTP_201_CREATED)
+def post_import_env_mailbox(user: MailboxAdmin, db: Db) -> MailboxOut:
+    settings = get_settings()
+    try:
+        mb = import_env_mailbox(
+            db,
+            host=settings.imap_host,
+            port=settings.imap_port,
+            username=settings.imap_user,
+            password=settings.imap_password,
+            folder=settings.imap_folder,
+            encryption_key=settings.encryption_key,
+            secret_key=settings.secret_key,
+            actor=f"user:{user.email}",
+        )
+    except MailboxNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except MailboxDuplicateError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    return _to_out(mb, in_env=True)
 
 
 @mailboxes_router.post("", status_code=status.HTTP_201_CREATED)

@@ -167,6 +167,7 @@ export interface Mailbox {
   folder: string
   enabled: boolean
   has_password: boolean
+  in_env?: boolean
   last_checked_at: string | null
   last_success_at: string | null
   last_error: string | null
@@ -312,6 +313,7 @@ export const api = {
   mailboxPresets: () => request<MailboxPreset[]>('/api/mailboxes/presets'),
   mailboxes: () => request<{ items: Mailbox[] }>('/api/mailboxes'),
   createMailbox: (body: MailboxCreateInput) => post<Mailbox>('/api/mailboxes', body),
+  importEnvMailbox: () => post<Mailbox>('/api/mailboxes/import-env', {}),
   updateMailbox: (id: string, body: MailboxUpdateInput) => patch<Mailbox>(`/api/mailboxes/${id}`, body),
   deleteMailbox: (id: string) => request<void>(`/api/mailboxes/${id}`, { method: 'DELETE' }),
   testMailbox: (body: MailboxTestInput) => post<MailboxTestResult>('/api/mailboxes/test', body),

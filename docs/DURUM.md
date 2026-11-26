@@ -80,10 +80,18 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
    bulguları), 192 test; yanıtsız sunucuya karşı gerçek soketle 2 sn'de zaman aşımı doğrulandı.
    **Açık:** kullanıcının işleyicisi 12:48'den beri eski kodla çalışıyor (yeniden başlatılmalı; kullanıcı onayı). Panelden
    gerçek bir kutu ekleyip uçtan uca deneme yapılmadı (şifreyi kullanıcı girer). Birden çok kutuda IDLE yok, 30 sn yoklama.
+   **Yapıldı:** `.env` kutusunu panele taşı (`POST /api/mailboxes/import-env`, şifre yeniden girilmez) + satırda etkin/kapalı
+   anahtarı; aynı `cursor_key`'de kapalı DB kutusu da `.env`'yi ezer. Canlı (gerçek Gmail, işleyici Terminal sekmesinde):
+   taşı → bağlantı kopmadı; kapat 18:32:29 → 18:32:31 "izlemeden çıkarıldı"; aç → 18:33:02 yeniden bağlandı (IDLE).
+   Kutu şimdi DB'de ve etkin. Not: Windows'ta işleyici Ctrl+C'ye IDLE beklemesinde ~30 sn geç yanıt veriyor (select
+   kesilmiyor) → kısa bekleme dilimleriyle düzeltilmeli.
 6. Sonra: README/GIF (kullanıcı: sonra), CHANGELOG `v1.0.0`, yayın (Render: web + worker).
 7. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
 
 ## Açık sorular
+- **Kurulabilir sürüm (v1.1) — kullanıcı kararı: önce demo bitsin, sonra ele alınır:** departmanları koddan ayar/panele almak (en büyük iş,
+  ADR-004), panelden kullanıcı yönetimi, tek komutla Docker kurulumu + README, gizlilik/model seçimi (ücretsiz Gemini'ye
+  gerçek posta gitmesin; isteğe bağlı yerel model). Doğruluk yalnızca kurgusal veriyle ölçüldü.
 - Canlı demonun barındırılacağı yer: ADR-009 Render diyor; kullanıcı yayını gerçek posta denemesinden sonraya bıraktı.
 - Çok kiracılık (her şirket kendi hesabı) ve "Google ile bağla" (OAuth) v1 dışında kalır.
 - Panel dili Türkçe yapıldı (ADR-012); kullanıcı İngilizce isterse `frontend/src/lib/text.ts` + sayfalar çevrilir.

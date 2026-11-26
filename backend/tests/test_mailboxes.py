@@ -408,3 +408,74 @@ def test_mailbox_crud_presets_env_and_audit(
             assert "ilk-uygulama-sifresi" not in str(ev.data)
     finally:
         get_settings.cache_clear()
+
+
+def test_import_env_mailbox_and_override_lifecycle(
+    client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # .env'de kutu yoksa 404
+    _login(client, ADMIN)
+    monkeypatch.setenv("FLOWPILOT_IMAP_HOST", "")
+    monkeypatch.setenv("FLOWPILOT_IMAP_USER", "")
+    monkeypatch.setenv("FLOWPILOT_IMAP_PASSWORD", "")
+    get_settings.cache_clear()
+    try:
+        assert client.post("/api/mailboxes/import-env").status_code == 404
+    finally:
+        get_settings.cache_clear()
+
+    # .env'de kutu varken: departman 403, demo 404, yönetici 201
+    monkeypatch.setenv("FLOWPILOT_IMAP_HOST", "imap.gmail.com")
+    monkeypatch.setenv("FLOWPILOT_IMAP_USER", "tasinacak@gmail.com")
+    monkeypatch.setenv("FLOWPILOT_IMAP_PASSWORD", "env-cok-gizli")
+    monkeypatch.setenv("FLOWPILOT_IMAP_FOLDER", "INBOX")
+    get_settings.cache_clear()
+    try:
+        _login(client, PROCUREMENT)
+        assert client.post("/api/mailboxes/import-env").status_code == 403
+
+        _login(client, ADMIN)
+        monkeypatch.setenv("FLOWPILOT_DEMO_MODE", "true")
+        get_settings.cache_clear()
+        assert client.post("/api/mailboxes/import-env").status_code == 404
+        monkeypatch.setenv("FLOWPILOT_DEMO_MODE", "false")
+        get_settings.cache_clear()
+
+        imported = client.post("/api/mailboxes/import-env")
+        assert imported.status_code == 201
+        body = imported.json()
+        assert body["source"] == "db"
+        assert body["in_env"] is True
+        assert body["name"] == "tasinacak@gmail.com"
+        assert body["has_password"] is True
+        assert "env-cok-gizli" not in imported.text
+
+        row = session.get(Mailbox, body["id"])
+        assert row is not None
+        assert row.password_encrypted != "env-cok-gizli"
+
+        # Çift içe aktarma -> 409
+        assert client.post("/api/mailboxes/import-env").status_code == 409
+
+        # Listede artık .env satırı yok, yalnızca DB satırı var (kapalıyken bile)
+        assert (
+            client.patch(f"/api/mailboxes/{body['id']}", json={"enabled": False}).status_code == 200
+        )
+        listed = client.get("/api/mailboxes").json()["items"]
+        assert len(listed) == 1
+        assert listed[0]["source"] == "db"
+        assert listed[0]["enabled"] is False
+        assert listed[0]["in_env"] is True
+
+        # Silinince .env satırı listeye geri döner
+        assert client.delete(f"/api/mailboxes/{body['id']}").status_code == 204
+        listed_after = client.get("/api/mailboxes").json()["items"]
+        assert len(listed_after) == 1
+        assert listed_after[0]["source"] == "env"
+
+        ev = session.scalars(
+            select(AuditEvent).where(AuditEvent.action == "mailbox.imported_env")
+        ).one()
+        assert "env-cok-gizli" not in str(ev.data)
+    finally:
+        get_settings.cache_clear()

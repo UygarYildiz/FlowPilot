@@ -12,7 +12,7 @@ import logging
 import time
 from collections.abc import Callable
 from contextlib import AbstractContextManager, closing
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -216,7 +216,7 @@ class EnvMailboxConfig:
     host: str
     port: int
     username: str
-    password: str
+    password: str = field(repr=False)
     folder: str
 
 
@@ -229,10 +229,10 @@ class MailboxSpec:
     host: str
     port: int
     username: str
-    password: str | None
+    password: str | None = field(repr=False)
     password_error: str | None
     folder: str
-    signature: tuple[Any, ...]
+    signature: tuple[Any, ...] = field(repr=False)
 
 
 def mailbox_source_tag(mailbox_id: UUID) -> str:
@@ -275,13 +275,13 @@ def load_mailbox_specs(
         )
 
     with session_scope() as session:
-        rows = session.scalars(
-            select(Mailbox)
-            .where(Mailbox.enabled.is_(True))
-            .order_by(Mailbox.created_at, Mailbox.name)
-        ).all()
+        rows = session.scalars(select(Mailbox).order_by(Mailbox.created_at, Mailbox.name)).all()
         for row in rows:
             key = cursor_key(row.host, row.username, row.folder)
+            if not row.enabled:
+                # Kapalı da olsa aynı cursor_key'e sahip .env kutusunu ezer.
+                specs_by_key.pop(key, None)
+                continue
             plain_password: str | None
             pw_error: str | None = None
             try:
@@ -294,6 +294,11 @@ def load_mailbox_specs(
                 plain_password = None
                 pw_error = str(exc)
             # Aynı cursor_key varsa veritabanı (panel) ayarı `.env` ayarının önüne geçer.
+            sig: tuple[Any, ...] = (
+                (row.host, row.port, row.username, plain_password, row.folder)
+                if plain_password is not None
+                else (row.host, row.port, row.username, None, row.password_encrypted, row.folder)
+            )
             specs_by_key[key] = MailboxSpec(
                 key=key,
                 source_name=mailbox_source_tag(row.id),
@@ -305,7 +310,7 @@ def load_mailbox_specs(
                 password=plain_password,
                 password_error=pw_error,
                 folder=row.folder,
-                signature=(row.host, row.port, row.username, row.password_encrypted, row.folder),
+                signature=sig,
             )
 
     return list(specs_by_key.values())
@@ -413,7 +418,7 @@ def run_multi_worker(
                 entry = managed.pop(key)
                 if entry.mailbox is not None:
                     entry.mailbox.close()
-                log.info("Posta kutusu durduruldu: %s", entry.spec.name)
+                log.info("Posta kutusu izlemeden çıkarıldı: %s", entry.spec.name)
 
         for key, spec in wanted.items():
             current = managed.get(key)
@@ -425,6 +430,11 @@ def run_multi_worker(
                     current.mailbox.close()
                 managed[key] = _ManagedMailbox(spec=spec, mailbox=build_mailbox(spec))
                 log.info("Posta kutusu yeniden bağlanacak: %s", spec.name)
+            elif current.spec != spec:
+                # Aynı bağlantı bilgileri (ör. .env -> DB taşıması): bağlantıyı kapatmadan güncelle.
+                current.spec = spec
+                if current.mailbox is not None:
+                    current.mailbox.name = spec.source_name
 
         if not managed:
             if not logged_empty:

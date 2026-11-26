@@ -224,6 +224,7 @@ class MailboxOut(BaseModel):
     folder: str
     enabled: bool
     has_password: bool
+    in_env: bool = False
     last_checked_at: datetime | None = None
     last_success_at: datetime | None = None
     last_error: str | None = None

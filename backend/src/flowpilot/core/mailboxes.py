@@ -282,6 +282,53 @@ def delete_mailbox(session: Session, mailbox_id: UUID, *, actor: str) -> None:
     )
 
 
+def import_env_mailbox(
+    session: Session,
+    *,
+    host: str,
+    port: int,
+    username: str,
+    password: str,
+    folder: str,
+    encryption_key: str,
+    secret_key: str,
+    actor: str,
+) -> Mailbox:
+    """`.env` ayarlarındaki posta kutusunu şifreleyerek veritabanına taşır."""
+    if not (host.strip() and username.strip() and password):
+        raise MailboxNotFoundError("Ayar dosyasında (.env) tanımlı posta kutusu bulunamadı.")
+    clean_host, clean_user, clean_folder = normalize_fields(host, username, folder)
+    _ensure_unique(session, host=clean_host, username=clean_user, folder=clean_folder)
+    mb = Mailbox(
+        name=clean_user,
+        host=clean_host,
+        port=port,
+        username=clean_user,
+        password_encrypted=encrypt_secret(
+            password, encryption_key=encryption_key, secret_key=secret_key
+        ),
+        folder=clean_folder,
+        enabled=True,
+    )
+    session.add(mb)
+    session.flush()
+    audit.record(
+        session,
+        actor=actor,
+        action="mailbox.imported_env",
+        entity_type="mailbox",
+        entity_id=str(mb.id),
+        data={
+            "name": mb.name,
+            "host": mb.host,
+            "port": mb.port,
+            "username": mb.username,
+            "folder": mb.folder,
+        },
+    )
+    return mb
+
+
 def test_saved_mailbox(
     session: Session,
     mailbox_id: UUID,

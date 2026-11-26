@@ -55,6 +55,7 @@ const ENV_MAILBOX = {
   folder: 'INBOX',
   enabled: true,
   has_password: true,
+  in_env: true,
   last_checked_at: null,
   last_success_at: null,
   last_error: null,
@@ -72,6 +73,7 @@ const DB_MAILBOX = {
   folder: 'INBOX',
   enabled: true,
   has_password: true,
+  in_env: true,
   last_checked_at: null,
   last_success_at: null,
   last_error: null,
@@ -204,8 +206,51 @@ test('düzenlemede sunucu değişince şifre zorunlu uyarısı verir ve silme on
   )
   expect((screen.getByRole('button', { name: 'Kaydet' }) as HTMLButtonElement).disabled).toBe(true)
 
-  // Silme onay penceresi
+  // Silme onay penceresi (.env'de de varsa uyarı görünür)
   fireEvent.click(screen.getByRole('button', { name: 'Sil' }))
   const dialog = await screen.findByRole('dialog')
   expect(dialog.textContent).toContain('Kutu silinir; daha önce gelen e-postalar kalır.')
+  expect(dialog.textContent).toContain(
+    'Bu kutu ayar dosyasında da tanımlı; silerseniz oradan yeniden izlenir. Bağlantıyı kesmek için kapatın.',
+  )
+})
+
+test('.env kutusunu panele taşır ve etkin/kapalı anahtarıyla kapatır', async () => {
+  let imported = false
+  let enabled = true
+  respond((path, method, body) => {
+    if (path === '/api/auth/me') return { status: 200, body: ADMIN }
+    if (path === '/api/counts') return { status: 200, body: COUNTS }
+    if (path === '/api/mailboxes/presets') return { status: 200, body: PRESETS }
+    if (path === '/api/mailboxes') {
+      return {
+        status: 200,
+        body: {
+          items: imported ? [{ ...DB_MAILBOX, id: 'mb-env', name: 'kutu@gmail.com', enabled }] : [ENV_MAILBOX],
+        },
+      }
+    }
+    if (path === '/api/mailboxes/import-env' && method === 'POST') {
+      imported = true
+      return { status: 201, body: { ...DB_MAILBOX, id: 'mb-env', name: 'kutu@gmail.com', enabled: true } }
+    }
+    if (path === '/api/mailboxes/mb-env' && method === 'PATCH') {
+      enabled = Boolean((body as { enabled: boolean }).enabled)
+      return { status: 200, body: { ...DB_MAILBOX, id: 'mb-env', name: 'kutu@gmail.com', enabled } }
+    }
+    return { status: 404 }
+  })
+
+  renderAt('/ayarlar/posta-kutulari')
+
+  expect(
+    await screen.findByText('Taşıyınca panelden kapatıp açabilir, düzenleyebilirsiniz; ayar dosyası değişmez.'),
+  ).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Panele taşı' }))
+
+  const toggle = await screen.findByRole('switch')
+  expect(toggle.getAttribute('aria-checked')).toBe('true')
+  fireEvent.click(toggle)
+
+  expect(await screen.findByText('Kapalı — izlenmiyor')).toBeDefined()
 })

@@ -123,10 +123,36 @@ def test_load_mailbox_specs_deduplicates_and_handles_bad_key(session: Session) -
     assert len(specs) == 2
     by_user = {s.username: s for s in specs}
     assert by_user["ortak@gmail.com"].password == "panel-pw"
+    assert "panel-pw" not in repr(by_user["ortak@gmail.com"])
+    assert "env-pw" not in repr(env_cfg)
     assert by_user["ortak@gmail.com"].source_name == mailbox_source_tag(mb_same.id)
     assert len(by_user["ortak@gmail.com"].source_name) <= 32
     assert by_user["bozuk@yandex.com"].password is None
     assert by_user["bozuk@yandex.com"].password_error == "Şifre okunamadı, yeniden girin."
+
+    # Kapalı da olsa aynı cursor_key'e sahip DB kutusu .env kutusunu ezer.
+    mb_disabled_override = Mailbox(
+        name="Kapalı Ezen",
+        host="imap.gmail.com",
+        port=993,
+        username="kapali-env@gmail.com",
+        password_encrypted=encrypt_secret("pw", encryption_key="k1", secret_key="s1"),
+        folder="INBOX",
+        enabled=False,
+    )
+    session.add(mb_disabled_override)
+    session.flush()
+    env_overridden = EnvMailboxConfig(
+        host="imap.gmail.com",
+        port=993,
+        username="kapali-env@gmail.com",
+        password="env-pw",
+        folder="INBOX",
+    )
+    overridden_specs = load_mailbox_specs(
+        scope, env_mailbox=env_overridden, encryption_key="k1", secret_key="s1"
+    )
+    assert {s.key: s for s in overridden_specs} == {s.key: s for s in specs}
 
     # Farklı cursor_key → .env + DB ikisi de gelir
     env_other = EnvMailboxConfig(
@@ -445,3 +471,78 @@ def test_imap_mailbox_passes_timeout_and_idle_uses_select(monkeypatch: Any) -> N
     assert mb.wait(120.0) is False
     mb.close()
     assert fake_conn.logged_out is True
+
+
+def test_multi_worker_env_to_db_transition_keeps_connection_and_cursor(
+    session: Session, monkeypatch: Any
+) -> None:
+    scope = _scope(session)
+    classifier, registry = _classifier_and_registry()
+    conn = FakeConn({1: _raw(200)}, idle=False)
+    conns_created = 0
+
+    def connect(host: str, port: int) -> FakeConn:
+        nonlocal conns_created
+        conns_created += 1
+        return conn
+
+    env_cfg = EnvMailboxConfig(
+        host="imap.gmail.com",
+        port=993,
+        username="gecis@gmail.com",
+        password="ayni-sifre",
+        folder="INBOX",
+    )
+    clock = 0.0
+    step = 0
+
+    def advance(seconds: float) -> None:
+        nonlocal clock, step
+        clock += 31.0
+        step += 1
+        if step == 1:
+            # 1. turda .env kutusu olarak başladı; şimdi aynı bilgilerle DB'ye taşındı.
+            session.add(
+                Mailbox(
+                    name="gecis@gmail.com",
+                    host="imap.gmail.com",
+                    port=993,
+                    username="gecis@gmail.com",
+                    password_encrypted=encrypt_secret(
+                        "ayni-sifre", encryption_key="k1", secret_key="s1"
+                    ),
+                    folder="INBOX",
+                    enabled=True,
+                )
+            )
+            session.flush()
+            # İkinci turda yeni e-posta gelsin; kaldığı yerden almalı.
+            conn.messages[2] = _raw(201)
+
+    monkeypatch.setattr("flowpilot.core.ingestion.sources.imap.time.sleep", advance)
+
+    run_multi_worker(
+        load_specs=lambda: load_mailbox_specs(
+            scope, env_mailbox=env_cfg, encryption_key="k1", secret_key="s1"
+        ),
+        session_scope=scope,
+        storage=MemoryStorage(),
+        classifier=classifier,
+        registry=registry,
+        since_days=7,
+        poll_seconds=0.01,
+        reload_seconds=30.0,
+        connect=connect,
+        should_stop=lambda: step >= 2,
+        sleep=advance,
+        monotonic=lambda: clock,
+    )
+
+    # Aynı bağlantı kapatılıp açılmadı; iki e-posta da sırayla alındı.
+    assert conns_created == 1
+    assert session.scalars(
+        select(Email).where(Email.message_id == "<w200@tedarikci.example>")
+    ).one()
+    assert session.scalars(
+        select(Email).where(Email.message_id == "<w201@tedarikci.example>")
+    ).one()

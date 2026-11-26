@@ -190,6 +190,29 @@ export default function Mailboxes() {
     },
   })
 
+  const importEnvMutation = useMutation({
+    mutationFn: api.importEnvMailbox,
+    onSuccess: () => {
+      setFormError(null)
+      setNotice(MAILBOX_TEXT.importedEnvNotice)
+      void queryClient.invalidateQueries({ queryKey: keys.mailboxes })
+    },
+    onError: (err) => {
+      setFormError(err instanceof Error ? err.message : 'Panele taşınamadı.')
+    },
+  })
+
+  const toggleMutation = useMutation({
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
+      api.updateMailbox(id, { enabled }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: keys.mailboxes })
+    },
+    onError: (err) => {
+      setFormError(err instanceof Error ? err.message : 'Durum güncellenemedi.')
+    },
+  })
+
   useEffect(() => {
     if (!deleteTarget) return
     const onKeyDown = (event: KeyboardEvent) => {
@@ -319,7 +342,9 @@ export default function Mailboxes() {
                       <span className="font-medium">{mb.folder}</span>
                     </p>
                     <p className="text-xs text-steel">
-                      {mb.last_error ? (
+                      {!mb.enabled ? (
+                        MAILBOX_TEXT.disabledStatus
+                      ) : mb.last_error ? (
                         <span className="text-danger">
                           {MAILBOX_TEXT.lastErrorPrefix} {mb.last_error}
                         </span>
@@ -331,27 +356,58 @@ export default function Mailboxes() {
                         MAILBOX_TEXT.neverChecked
                       )}
                     </p>
+                    {isEnv && (
+                      <p className="text-xs text-steel">{MAILBOX_TEXT.importEnvHint}</p>
+                    )}
                   </div>
-                  {!isEnv && mb.id && (
+                  {isEnv ? (
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
                         className="btn btn-quiet text-sm"
-                        onClick={() => startEdit(mb)}
+                        disabled={importEnvMutation.isPending}
+                        onClick={() => importEnvMutation.mutate()}
                       >
-                        {MAILBOX_TEXT.editButton}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-quiet text-sm text-danger"
-                        onClick={() => {
-                          deleteMutation.reset()
-                          setDeleteTarget(mb)
-                        }}
-                      >
-                        {MAILBOX_TEXT.deleteButton}
+                        {importEnvMutation.isPending
+                          ? MAILBOX_TEXT.importEnvPending
+                          : MAILBOX_TEXT.importEnvButton}
                       </button>
                     </div>
+                  ) : (
+                    mb.id && (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={mb.enabled}
+                          aria-label={`${mb.name} ${mb.enabled ? MAILBOX_TEXT.enabledLabel : MAILBOX_TEXT.disabledLabel}`}
+                          disabled={toggleMutation.isPending && toggleMutation.variables?.id === mb.id}
+                          className={`btn btn-quiet text-sm ${mb.enabled ? 'text-ok' : 'text-steel'}`}
+                          onClick={() =>
+                            mb.id && toggleMutation.mutate({ id: mb.id, enabled: !mb.enabled })
+                          }
+                        >
+                          {mb.enabled ? MAILBOX_TEXT.enabledLabel : MAILBOX_TEXT.disabledLabel}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-quiet text-sm"
+                          onClick={() => startEdit(mb)}
+                        >
+                          {MAILBOX_TEXT.editButton}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-quiet text-sm text-danger"
+                          onClick={() => {
+                            deleteMutation.reset()
+                            setDeleteTarget(mb)
+                          }}
+                        >
+                          {MAILBOX_TEXT.deleteButton}
+                        </button>
+                      </div>
+                    )
                   )}
                 </li>
               )
@@ -617,6 +673,14 @@ export default function Mailboxes() {
               {MAILBOX_TEXT.deleteBody}
             </p>
             <p className="mt-1 text-sm font-medium text-ink">{deleteTarget.name}</p>
+            {deleteTarget.in_env && (
+              <p
+                role="note"
+                className="mt-3 rounded-md border border-rule bg-paper px-3 py-2 text-xs text-ink"
+              >
+                {MAILBOX_TEXT.deleteEnvWarning}
+              </p>
+            )}
 
             {deleteMutation.isError && (
               <p role="alert" className="mt-3 text-sm text-danger">

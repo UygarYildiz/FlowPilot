@@ -223,11 +223,16 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
   bir sunucu bütün kutuların izlenmesini durdurabiliyordu.
 
 ## Sırada ne var?
-1. Çalışan işleyiciyi yeni kodla yeniden başlatmak (şu an sabahki eski kodla çalışıyor; senin onayınla).
+1. **Yapıldı:** ayar dosyasındaki kutun panele taşındı; artık "Posta kutuları"nda yanındaki Etkin/Kapalı anahtarıyla
+   bağlantıyı kesip açabilirsin. Seninle birlikte denedik: kapatınca sistem 2 saniyede kutuyu bıraktı, açınca 30 saniye
+   içinde yeniden bağlandı. Şu an etkin ve Gmail'e bağlı.
 2. **Ertelendi (senin kararın):** gerçek e-postaların sisteme girmemesi için yalnızca ayrı bir Gmail etiketini
    ("FlowPilot") izlemek. Artık bunu panelden de yapabilirsin: kutuyu eklerken klasör olarak etiketin adını yaz.
 3. Sonra: README ve tanıtım (senin isteğinle sonraya), sürüm notu `v1.0.0`, internete koyma (M6'nın geri kalanı).
-4. **Sonraya not:** her şirketin kendi hesabıyla kendi kutusunu bağladığı çok şirketli kurulum ve "Google ile bağla"
+4. **Demodan sonra (senin kararın):** sistemin demonun ötesinde, isteyen herkesin kendi şirketine kurabileceği hâle gelmesi için kısa bir
+   "kurulabilir sürüm" aşaması: departmanları ayarlardan tanımlamak, panelden kullanıcı eklemek, tek komutla kurulum,
+   gerçek e-postaların ücretsiz yapay zekâya gitmemesi.
+5. **Sonraya not:** her şirketin kendi hesabıyla kendi kutusunu bağladığı çok şirketli kurulum ve "Google ile bağla"
    düğmesi v1'de yok.
 
 ## Senden beklenenler
