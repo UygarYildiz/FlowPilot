@@ -87,6 +87,12 @@ class UserRole(enum.StrEnum):
     DEPARTMENT_USER = "department_user"
 
 
+class PilotApplicationStatus(enum.StrEnum):
+    NEW = "new"
+    CONTACTED = "contacted"
+    CLOSED = "closed"
+
+
 class Email(Base):
     __tablename__ = "email"
 
@@ -402,4 +408,31 @@ class DepartmentIntentRecord(Base):
     __table_args__ = (
         UniqueConstraint("department_key", "key", name="uq_department_intent_dept_key"),
         Index("ix_department_intent_department_key", "department_key"),
+    )
+
+
+class PilotApplication(Base):
+    """Tanıtım sayfasından gelen pilot programı başvurusu.
+
+    Veri en aza indirme: IP adresi ve tarayıcı bilgisi saklanmaz.
+    """
+
+    __tablename__ = "pilot_application"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    full_name: Mapped[str] = mapped_column(String(120))
+    work_email: Mapped[str] = mapped_column(String(255))
+    company: Mapped[str] = mapped_column(String(120))
+    role: Mapped[str | None] = mapped_column(String(120), default=None)
+    company_size: Mapped[str] = mapped_column(String(32))
+    note: Mapped[str | None] = mapped_column(Text, default=None)
+    consent_text_version: Mapped[str] = mapped_column(String(32))
+    status: Mapped[PilotApplicationStatus] = mapped_column(
+        _enum(PilotApplicationStatus), default=PilotApplicationStatus.NEW
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    __table_args__ = (
+        Index("ix_pilot_application_work_email_created_at", "work_email", "created_at"),
+        Index("ix_pilot_application_created_at", "created_at"),
     )

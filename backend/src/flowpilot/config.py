@@ -61,6 +61,13 @@ class Settings(BaseSettings):
     classify_max_deferrals: int = 3
     # Derlenmiş panel klasörü (ör. `../frontend/dist`); boşsa panel sunulmaz (geliştirmede Vite).
     panel_dir: str = ""
+    # Herkese açık tanıtım sayfası ve pilot başvuru formu (oturumsuz `/` tanıtım sayfasını açar).
+    public_site: bool = False
+    # Tanıtım sayfasında "GitHub'da inceleyin" bağlantısı; boşsa gizlenir.
+    repo_url: str = ""
+    # KVKK aydınlatma metni şablonu veri sorumlusu bilgileri; boşsa "[Doldurulmalı]" gösterilir.
+    data_controller_name: str = ""
+    contact_email: str = ""
 
 
 @lru_cache

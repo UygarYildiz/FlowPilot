@@ -103,8 +103,12 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
    Inter uygulama içinden, `lucide-react`; 23 panel testi; tarayıcıda denendi), **Tur B yapıldı** (gelen kutusu tablosu + mobil, e-posta sayfası karar kartı,
    denetim tablosu, posta kutuları, eski tokenlar silindi; 23 panel testi; tarayıcıda denendi). Kalan küçük not: gelen kutusunda
    "Departman / Tür" etiketi dar sütunda kırılıyor. (4) şablonlar + "Dene" sonraya; (4) hazır şablonlar + "Dene". Neon modeli `gemini-4-neon-medium` (kullanıcı isteği).
-7. Sonra: README/GIF (kullanıcı: sonra), CHANGELOG `v1.0.0`, yayın (Render: web + worker).
-8. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
+7. **Yapıldı (ADR-026): tanıtım sayfası + pilot başvuru formu** (`FLOWPILOT_PUBLIC_SITE`, `/` oturumsuz → tanıtım, `/kvkk` şablon,
+   `pilot_application` tablosu göç `a3b4c5d6e7f8` dev DB'ye uygulandı, IP saklanmaz, bal küpü, oran sınırı, yönetici listesi + silme).
+   Neon yazdı; denetim: 220 + 28 test temiz; 🔧 `X-Forwarded-For`'a koşulsuz güven (oran sınırı atlatılıyor), tekrar başvuruda
+   e-posta varlığı sızıyor, tanıtımda "değiştirilemez denetim kaydı" abartısı → Neon düzeltti, doğrulandı, commit.
+8. Sonra: README/GIF (kullanıcı: sonra), CHANGELOG `v1.0.0`, yayın (Render: web + worker).
+9. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
 
 ## Açık sorular
 - **Politika belgeleriyle RAG (kullanıcı sorusu 2026-12-01, karar bekleniyor):** yönetici departman başına politika belgesi

@@ -3,18 +3,20 @@ import {
   AlertCircle,
   Building2,
   CheckCircle2,
+  ClipboardList,
   Inbox as InboxIcon,
   LogOut,
   Mail,
   ScrollText,
 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
-import { Navigate, NavLink, Outlet, useNavigate } from 'react-router'
+import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import DemoResetControl from '../components/DemoResetControl'
 import { Alert } from '../components/ui'
 import { api, ApiError, type DemoResetResult } from '../lib/api'
-import { keys, useCompanyProfile, useCounts, useMe } from '../lib/hooks'
+import { keys, useAuthConfig, useCompanyProfile, useCounts, useMe } from '../lib/hooks'
 import { demoResetSuccessText, deptDotColor, MAILBOX_TEXT, NAV_TEXT } from '../lib/text'
+import Landing from './Landing'
 
 function NavItem({
   to,
@@ -68,7 +70,11 @@ function NavItem({
 }
 
 export default function Layout() {
+  const location = useLocation()
   const me = useMe()
+  const unauthenticated = me.error instanceof ApiError && me.error.status === 401
+  const isRoot = location.pathname === '/'
+  const authConfig = useAuthConfig(unauthenticated && isRoot)
   const counts = useCounts()
   const isAdmin = me.data?.role === 'admin'
   const company = useCompanyProfile(Boolean(isAdmin))
@@ -84,7 +90,13 @@ export default function Layout() {
   })
 
   if (me.isPending) return <p className="p-8 text-[13px] text-text-muted">Yükleniyor…</p>
-  if (me.error instanceof ApiError && me.error.status === 401) return <Navigate to="/giris" replace />
+  if (unauthenticated) {
+    if (isRoot) {
+      if (authConfig.isPending) return <p className="p-8 text-[13px] text-text-muted">Yükleniyor…</p>
+      if (authConfig.data?.public_site) return <Landing config={authConfig.data} />
+    }
+    return <Navigate to="/giris" replace />
+  }
   if (me.isError) return <p className="p-8 text-[13px] text-danger">Panel açılamadı: {me.error.message}</p>
 
   const user = me.data
@@ -166,6 +178,11 @@ export default function Layout() {
               to="/ayarlar/departmanlar"
               label={NAV_TEXT.departmentsSettings}
               icon={<Building2 className="size-4" strokeWidth={1.75} />}
+            />
+            <NavItem
+              to="/ayarlar/pilot-basvurulari"
+              label={NAV_TEXT.pilotApplications}
+              icon={<ClipboardList className="size-4" strokeWidth={1.75} />}
             />
             {!user.demo_mode && (
               <NavItem

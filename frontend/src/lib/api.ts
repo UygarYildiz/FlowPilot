@@ -26,6 +26,36 @@ export interface DemoResetResult {
 export interface AuthConfig {
   demo_mode: boolean
   demo_accounts: boolean
+  public_site?: boolean
+  repo_url?: string
+  data_controller_name?: string
+  contact_email?: string
+}
+
+export type PilotApplicationStatus = 'new' | 'contacted' | 'closed'
+
+export interface PilotApplication {
+  id: string
+  full_name: string
+  work_email: string
+  company: string
+  role: string | null
+  company_size: string
+  note: string | null
+  consent_text_version: string
+  status: PilotApplicationStatus
+  created_at: string
+}
+
+export interface PilotApplicationCreateInput {
+  full_name: string
+  work_email: string
+  company: string
+  role?: string | null
+  company_size: string
+  note?: string | null
+  consent_accepted: boolean
+  website?: string
 }
 
 export interface Intent {
@@ -429,4 +459,14 @@ export const api = {
       `/api/departments/${encodeURIComponent(deptKey)}/intents/${encodeURIComponent(ikey)}/restore`,
       {},
     ),
+  submitPilotApplication: (body: PilotApplicationCreateInput) =>
+    post<{ accepted: boolean }>('/api/pilot-applications', body),
+  pilotApplications: (status?: PilotApplicationStatus) => {
+    const qs = status ? `?status=${encodeURIComponent(status)}` : ''
+    return request<{ items: PilotApplication[]; total: number }>(`/api/pilot-applications${qs}`)
+  },
+  updatePilotApplicationStatus: (id: string, status: PilotApplicationStatus) =>
+    patch<PilotApplication>(`/api/pilot-applications/${encodeURIComponent(id)}`, { status }),
+  deletePilotApplication: (id: string) =>
+    request<void>(`/api/pilot-applications/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 }

@@ -244,3 +244,13 @@
 - Adımlar: (1) veri + kayıt defteri ✅, (2) düzenleme API'si, (3) panel ekranı, (4) hazır şablonlar ve "Dene".
 **Seçenekler:** Departmanları bir ayar dosyasında (YAML) tutmak: panelden düzenleme olmaz. İlk açılışta koddan tohumlamak: eşzamanlı açılışta yarış ve silinen departmanın geri gelmesi riski. İkisi de reddedildi.
 **Sonuçlar:** Kodu Neon yazdı, Claude denetledi (203 test, göç geliştirme veritabanına uygulandı, veritabanı talimatı şablonla aynı). Bedeli: tohum verisi göçte ve `departments/*` şablonunda iki kopya; ayrışmayı sabit talimat testleri yakalar.
+
+## ADR-026: Herkese açık tanıtım sayfası ve pilot başvuru formu
+**Tarih:** 2026-12-01 · **Durum:** Kabul edildi
+**Bağlam:** Kullanıcı projeyi yalnızca açık kaynak olarak değil, sitede canlı demo ve "başvuru" usulüyle sunmak istedi (CV'de ürün düşüncesini göstermek). Mimari kurulum başına tek şirket olduğu için başvuranlara yönetilen ayrı kurulum açılabilir.
+**Karar:**
+- `FLOWPILOT_PUBLIC_SITE=true` iken oturumsuz `/` tanıtım sayfası, oturumlu `/` gelen kutusu; kapalıyken davranış değişmez. Dürüst dil: "açık kaynak · pilot programı / erken erişim"; uydurma müşteri, logo, fiyat yok; ölçümler "kurgusal veri setiyle" notuyla.
+- `pilot_application` tablosu (göç `a3b4c5d6e7f8`): yalnızca formdaki alanlar + onay metni sürümü + durum; IP ve tarayıcı bilgisi saklanmaz. `POST /api/pilot-applications` yalnızca açık sitede; bal küpü ve 24 saat içindeki tekrar başvuru sessizce `200` (bot ve e-posta varlığı sızmasın); bellek içi oran sınırı (istemci başına saatte 5) yalnızca `request.client.host` ile — `X-Forwarded-For` okunmaz, ters vekilde uvicorn `--proxy-headers --forwarded-allow-ips` kullanılır.
+- Yönetici "Pilot başvuruları" ekranı: durum, kalıcı silme (KVKK silme hakkı); denetim olayları kişisel veri içermez. Demo sıfırlaması başvurulara dokunmaz (`EXCLUDED_TABLES`).
+- `/kvkk` aydınlatma metni **şablondur**; veri sorumlusu ve iletişim ayarlardan, boşsa "[Doldurulmalı]"; başında hukuki gözden geçirme notu kalır.
+**Sonuçlar:** Kodu Neon yazdı; Claude denetimi 3 bulgu (XFF ile oran sınırı atlatma, e-posta varlığı sızıntısı, abartılı tanıtım ifadeleri) buldu, düzeltildi. Gerçek bir başvuru gelirse gerçek e-posta işlemeden önce ücretli, eğitimde kullanmayan model anahtarı ve hukuki metin gerekir.

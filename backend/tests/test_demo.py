@@ -180,7 +180,9 @@ def demo_client(
 def test_reset_endpoint_requires_admin_and_restores(
     demo_client: TestClient, session: Session
 ) -> None:
-    assert demo_client.get("/api/auth/config").json() == {"demo_mode": True, "demo_accounts": True}
+    cfg = demo_client.get("/api/auth/config").json()
+    assert cfg["demo_mode"] is True
+    assert cfg["demo_accounts"] is True
     login(demo_client, PROCUREMENT)
     assert demo_client.get("/api/auth/me").json()["demo_mode"] is True
     assert demo_client.post("/api/demo/reset").status_code == 403
@@ -203,7 +205,9 @@ def test_reset_endpoint_is_hidden_outside_demo_mode(
 ) -> None:
     settings = Settings(demo_mode=False, env="production")
     monkeypatch.setattr("flowpilot.api.routes.get_settings", lambda: settings)
-    assert client.get("/api/auth/config").json() == {"demo_mode": False, "demo_accounts": False}
+    cfg = client.get("/api/auth/config").json()
+    assert cfg["demo_mode"] is False
+    assert cfg["demo_accounts"] is False
     login(client, ADMIN)
     assert client.get("/api/auth/me").json()["demo_mode"] is False
     assert client.post("/api/demo/reset").status_code == 404

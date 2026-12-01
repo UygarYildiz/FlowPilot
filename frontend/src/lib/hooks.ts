@@ -12,6 +12,17 @@ export const keys = {
   mailboxPresets: ['mailboxPresets'] as const,
   companyProfile: ['companyProfile'] as const,
   departments: ['departments'] as const,
+  pilotApplications: ['pilotApplications'] as const,
+}
+
+export function useAuthConfig(enabled = true) {
+  return useQuery({
+    queryKey: keys.authConfig,
+    queryFn: api.authConfig,
+    enabled,
+    retry: false,
+    staleTime: 60_000,
+  })
 }
 
 export function useMe() {

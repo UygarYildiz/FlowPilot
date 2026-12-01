@@ -50,6 +50,9 @@ const actionLabel: Record<string, string> = {
   'intent.updated': 'Konu türü güncellendi',
   'intent.archived': 'Konu türü arşivlendi',
   'intent.restored': 'Konu türü geri açıldı',
+  'pilot_application.created': 'Pilot başvurusu alındı',
+  'pilot_application.status_changed': 'Pilot başvuru durumu güncellendi',
+  'pilot_application.deleted': 'Pilot başvurusu silindi',
 }
 
 export const proposalStatusLabel: Record<ProposalStatus, string> = {
@@ -66,6 +69,7 @@ export function describeAction(action: string): string {
 
 export function describeActor(actor: string): string {
   if (actor === 'system') return 'Sistem'
+  if (actor === 'public') return 'Herkese açık form'
   if (actor.startsWith('user:')) return actor.slice(5)
   if (actor.startsWith('decision_engine:')) return `Yapay zekâ (${actor.split(':').slice(1).join(':')})`
   if (actor.startsWith('agent:')) return `Ajan (${actor.slice(6)})`
@@ -159,6 +163,7 @@ export const NAV_TEXT = {
   needsReview: 'İnceleme bekleyenler',
   auditLog: 'Denetim kaydı',
   departmentsSettings: 'Departmanlar',
+  pilotApplications: 'Pilot başvuruları',
   logout: 'Çıkış yap',
 } as const
 
@@ -373,3 +378,158 @@ export function byFieldOrder(a: string, b: string): number {
   const rank = (k: string) => (FIELD_ORDER.includes(k) ? FIELD_ORDER.indexOf(k) : FIELD_ORDER.length)
   return rank(a) - rank(b)
 }
+
+export const PILOT_STATUS_LABEL = {
+  new: 'Yeni',
+  contacted: 'İletişime geçildi',
+  closed: 'Kapandı',
+} as const
+
+export const COMPANY_SIZE_OPTIONS = [
+  { value: '1-10', label: '1–10 çalışan' },
+  { value: '11-50', label: '11–50 çalışan' },
+  { value: '51-250', label: '51–250 çalışan' },
+  { value: '250+', label: '250+ çalışan' },
+] as const
+
+export const LANDING_TEXT = {
+  badge: 'Açık kaynak · Pilot programı / Erken erişim',
+  title: 'Şirketinize gelen e-postaları doğru departmana yönlendirin, ajanların hazırladığı işi onaylayın.',
+  subtitle:
+    'FlowPilot; ortak şirket posta kutularına gelen e-postaları yapay zekâyla sınıflandırır, emin olmadığı durumlarda insana bırakır ve departman ajanlarının hazırladığı kayıt ve taslakları insan onayına sunar.',
+  ctaDemo: 'Canlı demoyu deneyin',
+  ctaGithub: "GitHub'da inceleyin",
+  ctaApply: 'Pilot programına başvurun',
+  loginLink: 'Giriş yap',
+  howHeading: 'Nasıl çalışır?',
+  howSteps: [
+    {
+      step: '01',
+      title: 'E-posta gelir',
+      body: 'Bağlı IMAP posta kutularından gelen e-postalar ve ekleri (PDF, XLSX, CSV, düz metin) tekrarları ayıklanarak içeri alınır.',
+    },
+    {
+      step: '02',
+      title: 'Yapay zekâ yönlendirir, emin değilse insana bırakır',
+      body: 'Kademeli sınıflandırma motoru departmanı ve konu türünü belirler. Güven eşiğin altındaysa otomatik yönlendirmez, inceleme kuyruğuna alır.',
+    },
+    {
+      step: '03',
+      title: 'Departman ajanı işi hazırlar, insan onaylar',
+      body: 'İlgili departman ajanı teklif çıkarma, fiyat güncelleme veya yanıt taslağı gibi öneriler üretir. Hazırlanan öneriler insan onayından sonra uygulanır; reddedilen öneriler uygulanmaz.',
+    },
+  ],
+  metricsHeading: 'Ölçülmüş sonuçlar',
+  metricsNote:
+    'Kurgusal veri setiyle ölçülmüştür (74 e-postalık yönlendirme test seti ve 30 belgelik teklif çıkarma seti; canlı üretim verisi değildir).',
+  metricsRows: [
+    { metric: 'Departman yönlendirme doğruluğu', value: '%97,3', target: '≥ %90' },
+    { metric: 'Otomatik yönlendirmede hata oranı', value: '%1,5', target: '≤ %5' },
+    { metric: 'Manuel incelemeye yönlendirilen oran', value: '%10,8', target: 'Güven eşiği 0,75' },
+    { metric: 'Teklif çıkarma alan doğruluğu', value: '%98,7', target: '≥ %90 (762 alan)' },
+    { metric: 'İşaretsiz yanlış tutar', value: '0', target: '0' },
+  ],
+  metricsCols: {
+    metric: 'Ölçüm',
+    value: 'Sonuç',
+    target: 'Hedef / Not',
+  },
+  highlightsHeading: 'Öne çıkanlar',
+  highlights: [
+    {
+      title: 'İnsan onaylı uygulama',
+      body: 'Departman ajanları veritabanına doğrudan yazmaz. Mevcut tüm öneri türleri insan onayından geçer; reddedilen öneriler uygulanmaz.',
+    },
+    {
+      title: 'Denetim kaydı',
+      body: 'Alınan e-postalar, yönlendirme kararları, manuel düzeltmeler ve onay/ret gerekçeleri denetim kaydına yalnızca eklenir; uygulama tarafından değiştirilmez.',
+    },
+    {
+      title: 'Kaynak ve tutar kontrolü',
+      body: 'Çıkarılan teklif satırları kaynak metin ve aritmetik tutarlılık açısından doğrulanır; şüpheli alanlar açıkça işaretlenir.',
+    },
+    {
+      title: 'Panelden departman ve posta kutusu yönetimi',
+      body: 'Şirket profilini, departmanları, konu türlerini ve IMAP posta kutularını kod değiştirmeden yönetim panelinden yapılandırabilirsiniz.',
+    },
+  ],
+  formHeading: 'Pilot programına başvurun',
+  formSubtitle:
+    'FlowPilot açık kaynak olarak geliştirilmektedir. Kurumunuzda erken erişim / pilot kurulumu değerlendirmek için formu doldurabilirsiniz.',
+  fullNameLabel: 'Ad soyad',
+  workEmailLabel: 'İş e-postası',
+  companyLabel: 'Şirket',
+  roleLabel: 'Görev (isteğe bağlı)',
+  companySizeLabel: 'Şirket büyüklüğü',
+  noteLabel: 'Kısa not (isteğe bağlı)',
+  notePlaceholder: 'Örn. günlük e-posta hacminiz, kullanmak istediğiniz departmanlar veya sorularınız…',
+  consentPrefix: 'KVKK kapsamındaki ',
+  consentLink: 'Aydınlatma Metni',
+  consentSuffix:
+    '’ni okudum; pilot başvurumun değerlendirilmesi ve tarafımla iletişime geçilmesi amacıyla kişisel verilerimin işlenmesine açık rıza veriyorum.',
+  submitButton: 'Başvuruyu gönder',
+  submittingButton: 'Gönderiliyor…',
+  successTitle: 'Başvurunuz alındı',
+  successBody: 'Pilot başvurunuz kaydedildi. En kısa sürede dönüş yapılacaktır.',
+  footerKvkk: 'KVKK Aydınlatma Metni',
+  footerGithub: 'GitHub',
+  footerNote: 'FlowPilot · Açık kaynak kurumsal e-posta yönlendirme platformu',
+} as const
+
+export const KVKK_TEXT = {
+  templateNotice:
+    'Bu metin bir şablondur; yayınlamadan önce hukuki olarak gözden geçirilmelidir.',
+  placeholder: '[Doldurulmalı]',
+  title: 'KVKK Aydınlatma Metni (Pilot Başvuru Formu)',
+  backHome: 'Ana sayfaya dön',
+  sections: {
+    controllerTitle: '1. Veri Sorumlusu',
+    purposeTitle: '2. Kişisel Verilerin İşlenme Amacı',
+    purposeBody:
+      'Pilot başvuru formunda paylaştığınız ad soyad, iş e-posta adresi, şirket adı, görev (isteğe bağlı), şirket büyüklüğü ve başvuru notu bilgileri; yalnızca FlowPilot pilot programı / erken erişim başvurunuzun değerlendirilmesi ve başvurunuza dönüş yapılması amacıyla işlenir.',
+    minimizationTitle: '3. Veri En Aza İndirme',
+    minimizationBody:
+      'Başvuru sırasında IP adresiniz ve tarayıcı bilgileriniz veritabanında saklanmaz. Yalnızca formda açıkça ilettiğiniz bilgiler ve onay metni sürümü kaydedilir.',
+    legalBasisTitle: '4. Hukuki Sebep',
+    legalBasisBody:
+      'Kişisel verileriniz, 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) m. 5/1 kapsamında form üzerinde verdiğiniz açık rızaya dayanılarak işlenir.',
+    retentionTitle: '5. Saklama Süresi',
+    retentionBody:
+      'Başvuru verileri, pilot değerlendirme sürecinin gerektirdiği süre boyunca ve önerilen azami 12 ay süreyle saklanır; sürenin dolması veya talebiniz hâlinde silinir.',
+    transferTitle: '6. Kişisel Verilerin Aktarımı',
+    transferBody:
+      'Başvuru verileriniz üçüncü kişilere veya yurt dışına aktarılmaz; pazarlama ya da reklam amacıyla kullanılmaz.',
+    rightsTitle: '7. İlgili Kişinin Hakları (KVKK m. 11)',
+    rightsIntro: 'KVKK’nın 11. maddesi uyarınca veri sorumlusuna başvurarak:',
+    rightsItems: [
+      'Kişisel verilerinizin işlenip işlenmediğini öğrenme ve bilgi talep etme,',
+      'İşlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme,',
+      'Eksik veya yanlış işlenmiş olması hâlinde düzeltilmesini isteme,',
+      'KVKK m. 7 çerçevesinde kişisel verilerinizin silinmesini veya yok edilmesini isteme,',
+      'Açık rızanızı dilediğiniz zaman geri alma',
+    ],
+    rightsOutro: 'haklarına sahipsiniz. Taleplerinizi yukarıda belirtilen iletişim adresine iletebilirsiniz.',
+  },
+} as const
+
+export const PILOT_APPLICATIONS_TEXT = {
+  pageTitle: 'Pilot başvuruları',
+  pageSubtitle: 'Tanıtım sayfasından gelen pilot başvurularını inceleyin, durumlarını güncelleyin veya KVKK kapsamında silin.',
+  forbidden: 'Bu sayfa yalnızca yöneticilere açıktır.',
+  loading: 'Pilot başvuruları yükleniyor…',
+  empty: 'Henüz pilot başvurusu bulunmuyor.',
+  filterAll: 'Tümü',
+  colDate: 'Tarih',
+  colApplicant: 'Başvuran',
+  colCompany: 'Şirket',
+  colNote: 'Not',
+  colStatus: 'Durum',
+  colActions: 'İşlem',
+  deleteButton: 'Sil',
+  deleteConfirmTitle: 'Pilot başvurusunu sil',
+  deleteConfirmBody:
+    'Bu başvuru kaydı kalıcı olarak silinecek (KVKK silme hakkı). Denetim kaydında kişisel veri tutulmaz, yalnızca silme işlemi kaydedilir.',
+  deleteConfirmOk: 'Kalıcı olarak sil',
+  deleteConfirmCancel: 'Vazgeç',
+  deletedNotice: 'Başvuru kalıcı olarak silindi.',
+} as const

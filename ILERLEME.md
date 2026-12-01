@@ -230,6 +230,9 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
    renkler, tablo düzeni, resmî dil); İlk tur bitti: menü, giriş ekranı ve yeni "Departmanlar" ekranı yeni
    tasarımda ("Yönetim → Departmanlar"dan departman ve konu türü ekleyip düzenleyebilirsin). İkinci tur da bitti: gelen kutusu artık
    düzenli bir tablo, e-posta sayfasındaki eğik "mühür" yerine sade bir karar kartı var, dil her yerde resmî.
+   **Şimdi:** herkese açık tanıtım sayfası ve "Pilot programına başvurun" formu yazıldı (ölçülmüş sonuçlar tablosu, KVKK
+   aydınlatma metni şablonu, başvurular panelde "Pilot başvuruları"nda). Denetimde üç küçük sorun buldum (form sınırı atlatılabiliyordu,
+   bir adresin başvurup başvurmadığı anlaşılabiliyordu, bir ifade abartılıydı); Neon düzeltti. Sırada GitHub hazırlığı.
    **Senin kararın:** ajanın yanıt yazarken şirket politikalarına (yüklenen belgelere) bakıp kaynak göstermesi (RAG) —
    kapanıştan önce mi yapalım, sonraya mı bırakalım?
 1. **Yapıldı:** ayar dosyasındaki kutun panele taşındı; artık "Posta kutuları"nda yanındaki Etkin/Kapalı anahtarıyla

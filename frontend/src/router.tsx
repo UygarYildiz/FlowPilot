@@ -4,12 +4,15 @@ import AuditLog from './pages/AuditLog'
 import Departments from './pages/Departments'
 import EmailPage from './pages/EmailPage'
 import Inbox from './pages/Inbox'
+import Kvkk from './pages/Kvkk'
 import Layout from './pages/Layout'
 import Login from './pages/Login'
 import Mailboxes from './pages/Mailboxes'
+import PilotApplications from './pages/PilotApplications'
 
 export const routes: RouteObject[] = [
   { path: '/giris', element: <Login /> },
+  { path: '/kvkk', element: <Kvkk /> },
   {
     element: <Layout />,
     children: [
@@ -18,6 +21,7 @@ export const routes: RouteObject[] = [
       { path: 'onay', element: <Inbox mode="approval" /> },
       { path: 'denetim', element: <AuditLog /> },
       { path: 'ayarlar/departmanlar', element: <Departments /> },
+      { path: 'ayarlar/pilot-basvurulari', element: <PilotApplications /> },
       { path: 'ayarlar/posta-kutulari', element: <Mailboxes /> },
       { path: 'departman/:key', element: <Inbox mode="department" /> },
       { path: 'eposta/:id', element: <EmailPage /> },

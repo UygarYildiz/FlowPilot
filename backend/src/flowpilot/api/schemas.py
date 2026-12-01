@@ -8,6 +8,7 @@ from flowpilot.core.models import (
     AgentRunStatus,
     EmailStatus,
     ParseStatus,
+    PilotApplicationStatus,
     Priority,
     ProposalStatus,
     RouteOrigin,
@@ -27,6 +28,10 @@ class UserOut(BaseModel):
 class AuthConfigOut(BaseModel):
     demo_mode: bool
     demo_accounts: bool  # giriş sayfasında demo hesapları gösterilsin mi
+    public_site: bool = False
+    repo_url: str = ""
+    data_controller_name: str = ""
+    contact_email: str = ""
 
 
 class DemoResetOut(BaseModel):
@@ -353,3 +358,41 @@ class DepartmentManageOut(BaseModel):
 class DepartmentListOut(BaseModel):
     items: list[DepartmentManageOut]
     config_version: int
+
+
+class PilotApplicationCreateIn(BaseModel):
+    full_name: str = Field(max_length=200)
+    work_email: str = Field(max_length=320)
+    company: str = Field(max_length=200)
+    role: str | None = Field(default=None, max_length=200)
+    company_size: str = Field(max_length=64)
+    note: str | None = Field(default=None, max_length=2000)
+    consent_accepted: bool = False
+    # Gizli bal küpü alanı: gerçek kullanıcı boş bırakır, bot doldurursa sessizce 200 döner.
+    website: str | None = Field(default=None, max_length=500)
+
+
+class PilotApplicationSubmitOut(BaseModel):
+    accepted: bool = True
+
+
+class PilotApplicationOut(BaseModel):
+    id: UUID
+    full_name: str
+    work_email: str
+    company: str
+    role: str | None
+    company_size: str
+    note: str | None
+    consent_text_version: str
+    status: PilotApplicationStatus
+    created_at: datetime
+
+
+class PilotApplicationListOut(BaseModel):
+    items: list[PilotApplicationOut]
+    total: int
+
+
+class PilotApplicationStatusIn(BaseModel):
+    status: PilotApplicationStatus

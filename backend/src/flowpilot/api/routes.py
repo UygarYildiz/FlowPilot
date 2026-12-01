@@ -17,6 +17,7 @@ from flowpilot.api.deps import (
     Storage,
 )
 from flowpilot.api.mailboxes import mailboxes_router
+from flowpilot.api.pilot_applications import pilot_applications_router
 from flowpilot.api.schemas import (
     AgentRunOut,
     AttachmentOut,
@@ -68,6 +69,7 @@ router = APIRouter(prefix="/api")
 router.include_router(mailboxes_router)
 router.include_router(settings_router)
 router.include_router(departments_router)
+router.include_router(pilot_applications_router)
 
 TEXT_PREVIEW_CHARS = 6000
 SNIPPET_CHARS = 140
@@ -103,11 +105,15 @@ def logout(request: Request) -> None:
 
 @router.get("/auth/config")
 def auth_config() -> AuthConfigOut:
-    """Oturumsuz: giriş sayfası demo hesaplarını yalnızca demoda (ve geliştirmede) gösterir."""
+    """Oturumsuz: giriş ve tanıtım sayfası yapılandırması."""
     settings = get_settings()
     return AuthConfigOut(
         demo_mode=settings.demo_mode,
         demo_accounts=settings.demo_mode or settings.env == "development",
+        public_site=settings.public_site,
+        repo_url=settings.repo_url.strip(),
+        data_controller_name=settings.data_controller_name.strip(),
+        contact_email=settings.contact_email.strip(),
     )
 
 
