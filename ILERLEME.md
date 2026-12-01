@@ -3,7 +3,7 @@
 > Bu dosya senin için: teknik ayrıntıya girmeden projenin ne durumda olduğunu anlatır.
 > Her çalışma oturumunun sonunda güncellenir. Teknik ayrıntı isteyen için: [docs/DURUM.md](docs/DURUM.md).
 
-**Son güncelleme:** 26 Kasım 2026
+**Son güncelleme:** 1 Aralık 2026
 
 ---
 
@@ -121,7 +121,7 @@ Tuzaklı belgelerdeki sorunların hepsini kontrol yakaladı ve "şüpheli" diye 
 | M3 | **Panel:** e-postaları, kararları ve gerekçelerini ekranda görme, yanlışı düzeltme, giriş | ✅ Bitti |
 | M4 | Ajan önerilerini onaylama/reddetme ve tüm sistemin "kim ne yaptı" ekranı | ✅ Bitti |
 | M5 | **Satın Alma ajanı:** tekliften ürün/fiyat çıkarma, teklifleri karşılaştırma, sipariş taslağı | ✅ Bitti |
-| M6 | Gerçek posta kutusuyla otomatik çalışma, sonra internette canlı demo | ⬜ Sırada |
+| M6 | Gerçek posta kutusuyla otomatik çalışma, sonra internette canlı demo | 🟡 Sürüm 1.0.0 hazır; internete koyma kaldı |
 
 v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departmanlarının ajanları eklenecek.
 
@@ -146,122 +146,33 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
 (Daha eski çalışmalar: `docs/gunluk/`.)
 
 ## Şu an
-**M6, 1. parça — gerçek Gmail denemesi sürüyor.**
+**Sürüm 1.0.0 hazır.** Bilgisayarında kayıtlı; GitHub'a gönderilmesi senin onayını bekliyor. Bu son günlerde sisteme eklenenler:
 
-- **İlk gerçek e-posta baştan sona işlendi:** gönderdiğin PDF'li teklif kimse komut çalıştırmadan Satın Alma'ya
-  gitti, ajan "teklifi kaydet" ve "satın alma taslağı" önerdi. E-postayı göndermenden önerinin panelde
-  belirmesine **40 saniye** geçti (hedef 60'ın altı ✅). Bunun ~35 saniyesi Gmail'in e-postayı teslim etmesi;
-  sistemin kendi işi 4,6 saniye.
-- **Gece bir sorun çıktı ve düzelttim:** bilgisayar uyuyup internet gidip gelince işleyici Gmail'e kendisi
-  yeniden bağlandı, ama veritabanı bağlantısı da kopunca kapandı. Artık veritabanı kopunca bekleyip yeniden
-  deniyor ve posta kutusunda kaldığı yeri not ediyor: kapalıyken gelen e-postaları açılınca işliyor, hiçbir
-  e-posta kaybolmuyor.
-- **25 Kasım — giriş hatası:** bilgisayar yeniden başlayınca veritabanı (Docker) açılmamıştı; panel bu yüzden
-  "sunucu hatası" veriyordu. Açtım, giriş çalışıyor. İşleyiciyi de yeniden açtım: kaldığı yerden devam etti ve
-  kapalıyken gelen e-postayı kaçırmadı.
-- **Dikkat:** kapalıyken gelen o e-posta gerçek bir e-postaydı (Instagram'dan). Test hesabı başka işlerde de
-  kullanılıyor demek. Sistem onu doğru şekilde "insan baksın"a ayırdı ve Gemini'ye gitmedi, ama gerçek e-postaların
-  hiç işlenmemesi için işleyicinin yalnızca ayrı bir Gmail etiketini ("FlowPilot") izlemesini öneriyorum.
-- **Gerçek deneme bitti — 4 e-postanın sonucu:**
+- **Gerçek posta kutusu, panelden:** "Yönetim → Posta kutuları"ndan bir ya da birkaç kutu bağlanıyor (Gmail, Yandex, iCloud ya da
+  diğer). Şifre şifrelenmiş saklanıyor. Kutuyu Etkin/Kapalı anahtarıyla açıp kapatabiliyorsun; sistem birkaç saniyede uyuyor.
+- **Departmanlar senin elinde:** "Yönetim → Departmanlar"dan şirket bilgisi, departmanlar ve konu türleri düzenleniyor. Yapay zekâ
+  yönlendirmeyi bu tanımlara göre yapıyor; kurgusal şirketimizle ölçtüğümüz doğruluk aynen geçerli.
+- **Onay artık gerçekten iş görüyor:** ajanın hazırladığı öneriyi onaydan önce düzenleyebiliyorsun; onaylanan yanıt tedarikçiye
+  gerçekten e-posta olarak gidebiliyor (varsayılan kapalı; "test" kipinde önce senin belirlediğin adrese); onaylanan teklif, taslak
+  ve talepler "Satın Alma → Kayıtlar"da görünüyor ve Excel'e aktarılıyor; isteyen dış sistemlere (n8n, ERP) bildirim gidiyor.
+- **Kurumsal görünüm:** sade yazı, nötr renkler, tablo düzeni, resmî dil.
+- **Herkese açık tanıtım sayfası ve "Pilot programına başvurun" formu** (KVKK aydınlatma metni şablonuyla).
+- **GitHub'a hazır:** MIT lisansı, İngilizce README (başında Türkçe özet, mimari şema, ölçüm tablosu, ekran görüntüleri) ve tek
+  komutla kurulum: `docker compose --profile app up --build` yazan herkes, hiçbir anahtar girmeden demo verili FlowPilot'a ulaşıyor.
 
-  | E-posta | Nereye gitti | Ne hazırlandı | Gelişten hazır olmaya |
-  |---|---|---|---|
-  | Teklif (PDF ekli) | Satın Alma ✅ | teklifi kaydet + satın alma taslağı | 40 sn ✅ |
-  | Tedarikçi şikâyeti | Satın Alma ✅ | yanıt taslağı (uydurma yok) | 86 sn ⚠️ |
-  | Hat 3 malzeme talebi | "İnsan baksın" ⚠️ | — | 6 dk ⚠️ |
-  | Ödeme bildirimi | Finans ✅ | (Finans'ın ajanı yok) | 5 dk ⚠️ |
+Kodu Neon yazdı; ben her adımı denetledim. Denetimde yakalanıp düzeltilen başlıca sorunlar: kayıtlı şifrenin başka sunucuya
+gönderilebilmesi, birinin görmediği metni onaylayabilmesi, yanıt vermeyen tek bir posta sunucusunun bütün sistemi durdurması,
+form sınırının atlatılabilmesi ve temiz bir bilgisayarda kurulumun çökmesi. Son durumda 251 + 37 otomatik test geçiyor.
 
-  Malzeme talebinde ucuz model emin değildi (%65); güçlü modele (Gemini) sormak istedi ama Google'ın sunucusu o an
-  aşırı yüklüydü ve 4 dakika boyunca "şu an hizmet veremiyorum" dedi. Sistem tahmin yürütmedi, e-postayı insana
-  bıraktı: doğru ve güvenli, ama otomatik değil. Bu bekleme sırasında ödeme bildirimi de sırada bekledi.
-  Panelde "İnsan baksın"dan malzeme talebini Satın Alma'ya yönlendirirsen ajan bir sonraki turda talebi hazırlar.
-- **26 Kasım — ikinci göz:** Neon adında ikinci bir yapay zekâ (Google Antigravity) artık yazdığım kodu
-  inceliyor. İlk incelemede, otomatik testlerin kaçırdığı iki ciddi hata buldu: bazı kesinti durumlarında
-  işleyici kapalıyken gelen e-postaları atlayabiliyor ya da tersine kutudaki eski e-postaların hepsini
-  indirebiliyordu. İkisini ve iki küçük sorunu daha düzelttim, her biri için test ekledim. Neon
-  düzeltmeleri kontrol etti ve onayladı. Neon yalnızca okuyup rapor yazıyor; kodu ve şifrelerin olduğu ayar dosyasını
-  değiştiremez/okuyamaz.
-- **26 Kasım — Google kesintisine dayanıklılık:** Gemini cevap vermediğinde sistem artık dakikalarca beklemiyor:
-  en fazla 20 saniye deniyor, olmazsa o e-postayı bir dakika sonra yeniden denemek üzere kenara koyuyor ve
-  sıradaki e-postalara geçiyor. Üç denemede de olmazsa e-posta "İnsan baksın"a gidiyor. E-postanın "Geçmiş"inde
-  "İkinci görüş alınamadı, yeniden denenecek" satırı görünüyor. Bu tasarımı yazmadan önce Neon'a inceletip
-  onaylattım; Neon'un önerisiyle "aynı anda çok e-posta varsa her biri ayrı ayrı beklemesin" kuralı da eklendi.
-- **26 Kasım — aynı teklif iki kez kaydedilmiyor:** bir tedarikçi aynı teklifi tekrar gönderirse ajan artık bunu
-  fark ediyor ve ikinci bir "kaydet" önerisi çıkarmıyor. Tedarikçi aynı numarayla fiyatı, teslim süresini ya da
-  geçerlilik tarihini değiştirip gönderirse "revizyon olabilir, eskisini kontrol edin" uyarısıyla öneriyor.
-  Neon'un katkısı: yapay zekâ tedarikçi adını bazen kısa ("Özkan Rulman"), bazen uzun ("… San. ve Tic. Ltd. Şti.")
-  yazabiliyor; numara da "TK-2611-07" ya da "TK 2611 07" olabiliyor. Sistem bunları aynı sayıyor.
-- **26 Kasım — ajan notu (senin onayınla):** ajan bir e-postada öneri çıkarmadığında artık nedenini yazıyor ve panel
-  bunu e-postanın yanında gösteriyor. Örnek: aynı teklif tekrar gelirse *"Ajan öneri üretmedi: teklif.pdf: Özkan
-  Rulman teklifi (TK-2611-07) aynen daha önce kaydedilmiş; yeniden önerilmedi"*. Ekte teklif yoksa da "teklif
-  bulunamadı" diyor. İşi Neon'la böldük: sistemin arka tarafını ben, ekrandaki kısmı Neon yaptı; birbirimizin
-  işini kontrol ettik.
-- **26 Kasım — bozuk e-postalar artık kaybolmuyor:** önceden sistem okuyamadığı bir e-postayı (ör. tanımadığı bir
-  karakter kodlamasıyla yazılmış) sessizce atlıyordu. Artık okuyabildiği kadarını okuyor; birkaç harf bozuksa yerlerine
-  "�" koyup normal şekilde yönlendiriyor. Metnin çoğu okunamıyorsa ya da e-posta hiç açılamıyorsa onu "İnsan baksın"a
-  koyuyor, yapay zekâya göndermiyor ve e-postanın orijinal hâlini ek olarak saklıyor. Panelde kırmızı bir uyarı ve
-  "ham-eposta.eml" indirme bağlantısı çıkıyor. Neon önce tasarımı eleştirdi (beş açık buldu, hepsi kapatıldı), sonra
-  ekran kısmını yaptı.
-- **26 Kasım — "demo verisini sıfırla" (bitti):** canlı demoda her ziyaretçi kurgusal şirketin e-postalarını önceden
-  işlenmiş hâlde görecek: yönlendirmeler, gerekçeler ve onay bekleyen öneriler hazır. Yönetici hesabıyla girilince
-  sol altta "Demo verisini sıfırla" çıkıyor; basınca her şey birkaç saniyede ilk hâline dönüyor, yapay zekâ yeniden
-  çağrılmıyor ve tarihler "bugün"e kayıyor. Bu düğme yalnızca demo kurulumunda var; gerçek bir şirkette görünmez.
-  Neon tasarımı inceleyip gerçek bir hata buldu (sıfırlamadan sonraki ilk kayıt çakışacaktı), ekran kısmını da o yaptı.
-  Denedik: bir öneriyi onayladım, sıfırlayınca yeniden "onay bekliyor" oldu; sıfırlama 1 saniye sürdü. Giriş sayfasındaki
-  demo hesapları da artık yalnızca demoda (ve senin bilgisayarında) görünüyor.
-- **26 Kasım — yeni çalışma biçimi:** senin isteğinle kodu artık Neon yazıyor; ben görevi tanımlıyorum, yazdığını
-  okuyorum, testleri kendim çalıştırıp deniyorum, belgeleri güncelleyip kaydediyorum. İlk görev (sürüyor): panelin ve
-  sistemin internette **tek bir adresten** açılması (bugün iki ayrı program). Neon yazdı; denetimde bir sorun buldum
-  (yeni sürüm yayınlanınca açık kalmış eski sekmeler bozuk görünecekti), Neon düzeltti. Tek adreste açıp giriş yaptım,
-  gelen kutusu ve e-posta sayfaları çalıştı. Böylece internete koymanın önündeki teknik engel kalktı.
-- **26 Kasım — panelden posta kutusu bağlama (bitti):** sistemi kuran herkes artık ayar dosyasıyla uğraşmadan, panelde
-  sol menüdeki "Posta kutuları"ndan bir ya da birkaç kutu (ör. satinalma@, finans@) bağlayabiliyor: sağlayıcıyı seçer
-  (Gmail, Yandex, iCloud ya da diğer), adresi ve uygulama şifresini yazar, "Bağlantıyı sına" der. Sistem eklenen kutuları
-  kendiliğinden izlemeye başlıyor, yeniden başlatmaya gerek yok; her kutunun yanında son kontrol zamanı ve varsa hatası
-  görünüyor. Şifreler şifrelenmiş saklanıyor, hiçbir ekranda görünmüyor. Kodu Neon yazdı; ben denetimde üç sorun buldum ve
-  düzelttirdim: kayıtlı şifre başka bir sunucuya gönderilebiliyordu, bir test sonsuza kadar takılıyordu, yanıt vermeyen tek
-  bir sunucu bütün kutuların izlenmesini durdurabiliyordu.
+**Bilmen gerekenler:** kişisel Gmail kutun hâlâ bütün gelen kutusunu izliyor (senin kararın); gönderim kipi kapalı, yani sistem
+hiçbir e-posta göndermiyor.
 
 ## Sırada ne var?
-0. **Kapanış planı (senin kararın, 1 Aralık):** projeyi kısa sürede GitHub'da yayınlanabilir hâle getirip kapatıyoruz.
-   Sırayla: departman düzenleme (Neon yazıyor) → daha kurumsal bir görünüm → tanıtım sayfası ve "Pilot programına başvur"
-   formu → kurulum anlatımı (README, tek komutla kurulum) → sürüm notu. Kodu Neon yazıyor, ben denetliyorum.
-   **Şu an:** departman düzenlemenin arka tarafı bitti. Arayüzün yeni, daha kurumsal tasarımı onaylandı (sade yazı, nötr
-   renkler, tablo düzeni, resmî dil); İlk tur bitti: menü, giriş ekranı ve yeni "Departmanlar" ekranı yeni
-   tasarımda ("Yönetim → Departmanlar"dan departman ve konu türü ekleyip düzenleyebilirsin). İkinci tur da bitti: gelen kutusu artık
-   düzenli bir tablo, e-posta sayfasındaki eğik "mühür" yerine sade bir karar kartı var, dil her yerde resmî.
-   **Şimdi:** herkese açık tanıtım sayfası ve "Pilot programına başvurun" formu yazıldı (ölçülmüş sonuçlar tablosu, KVKK
-   aydınlatma metni şablonu, başvurular panelde "Pilot başvuruları"nda). Denetimde üç küçük sorun buldum (form sınırı atlatılabiliyordu,
-   bir adresin başvurup başvurmadığı anlaşılabiliyordu, bir ifade abartılıydı); Neon düzeltti.
-   **GitHub hazırlığı bitti:** MIT lisansı, İngilizce README (başında Türkçe özet, mimari şema, ölçüm tablosu, ekran
-   görüntüleri) ve tek komutla kurulum: `docker compose --profile app up --build` yazan herkes, hiçbir API anahtarı olmadan
-   demo verili çalışan bir FlowPilot'a ulaşıyor. Depodaki geçmişi taradım: şifre, anahtar ya da kişisel Gmail adresin yok.
-   **Senin kararınla sıradaki büyük iş:** "Onayla ve uygula" gerçekten iş görecek: öneriler onaydan önce düzenlenebilecek,
-   onaylanan yanıt tedarikçiye gerçekten e-posta olarak gidecek (güvenlik için test kipi: önce senin adresine; demoda kapalı),
-   onaylanan teklif/taslak/talepler yeni "Satın Alma" ekranlarında görünecek, isteyen dış sistemlere bildirim gidecek.
-   İlk adım bitti: öneriler onaydan önce düzenlenebiliyor ("Düzenle" → değiştir → kaydet; ajanın ilk hâli
-   saklanıyor). Denetimde bulduğum yarış durumu da kapandı: öneriyi siz bakarken başkası değiştirdiyse onay reddediliyor ve
-   güncel hâli gösteriliyor. Gönderim de hazır: onaylanan yanıt artık gerçekten
-   e-posta olarak gidebiliyor. Varsayılan olarak kapalı; "test" kipinde bütün e-postalar senin belirlediğin adrese gidiyor,
-   "canlı" kipte gerçek alıcıya. Demoda hep kapalı. Sahte bir posta sunucusuyla denedik; gerçek e-posta gönderilmedi.
-   Son iki parça da bitti: "Satın Alma → Kayıtlar" ekranında onaylanan teklifler, satın alma taslakları, talepler, fiyat
-   listesi ve gönderilen yanıtlar görünüyor (Excel'e aktarılabiliyor); isteyen dış sistemlere (n8n, ERP) imzalı bildirim gidiyor.
-   **Senin kararın:** ajanın yanıt yazarken şirket politikalarına (yüklenen belgelere) bakıp kaynak göstermesi (RAG) —
-   kapanıştan önce mi yapalım, sonraya mı bırakalım?
-1. **Yapıldı:** ayar dosyasındaki kutun panele taşındı; artık "Posta kutuları"nda yanındaki Etkin/Kapalı anahtarıyla
-   bağlantıyı kesip açabilirsin. Seninle birlikte denedik: kapatınca sistem 2 saniyede kutuyu bıraktı, açınca 30 saniye
-   içinde yeniden bağlandı. Şu an etkin ve Gmail'e bağlı.
-2. **Ertelendi (senin kararın):** gerçek e-postaların sisteme girmemesi için yalnızca ayrı bir Gmail etiketini
-   ("FlowPilot") izlemek. Artık bunu panelden de yapabilirsin: kutuyu eklerken klasör olarak etiketin adını yaz.
-3. Sonra: README ve tanıtım (senin isteğinle sonraya), sürüm notu `v1.0.0`, internete koyma (M6'nın geri kalanı).
-4. **Sürüyor (senin kararınla):** departmanları ve şirket bilgisini panelden tanımlayabilmek (her şirketin departmanları
-   farklı). Dört adımın ilki (arka taraf) tamam: departmanlar ve şirket bilgisi artık programın içinde değil veritabanında;
-   yapay zekâya giden talimat bugünküyle birebir aynı, yani ölçtüğümüz doğruluk geçerli. Şimdi Neon departmanları ve şirket bilgisini düzenleme
-   imkânını yazıyor; ardından panel ekranı.
-   Demodan sonra "kurulabilir sürüm"ün kalanı: panelden kullanıcı eklemek, tek komutla kurulum, gerçek e-postaların
-   ücretsiz yapay zekâya gitmemesi.
-5. **Sonraya not:** her şirketin kendi hesabıyla kendi kutusunu bağladığı çok şirketli kurulum ve "Google ile bağla"
-   düğmesi v1'de yok.
+1. **Senin onayın:** kayıtları GitHub'a göndermek ve `v1.0.0` sürüm etiketini koymak (depo herkese açık).
+2. İnternete koymak (Render): canlı demo adresi README'ye ve CV'ye eklenebilir.
+3. İsteğe bağlı: mülakatta sorulabilecek sorular ve cevaplarının hangi karar kaydında olduğunu gösteren hazırlık belgesi.
+4. Sonraki sürüm adayları (v1.1): ajanın şirket politikalarına bakıp kaynak göstermesi (RAG), panelden kullanıcı ekleme,
+   kendi bilgisayarında çalışan yapay zekâ seçeneği, Microsoft 365 bağlantısı.
 
 ## Senden beklenenler
 - **Test posta kutusu:** yeni bir Gmail hesabı aç (kendi hesabın değil), iki adımlı doğrulamayı aç ve bir

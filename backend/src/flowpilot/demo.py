@@ -245,12 +245,20 @@ def import_snapshot(session: Session, snapshot: dict[str, Any]) -> int:
     return total
 
 
-def _seed_files(seed_dir: Path) -> dict[str, Path]:
-    return {
-        sha256(p.read_bytes()).hexdigest(): p
-        for p in sorted(seed_dir.rglob("*"))
-        if p.is_file() and p.suffix.lower() != ".json"
-    }
+def _seed_files(seed_dir: Path) -> dict[str, bytes]:
+    """Seed eklerini SHA-256 ile eşler; metin eklerinde LF/CRLF farkını da kapsar."""
+    by_hash: dict[str, bytes] = {}
+    for p in sorted(seed_dir.rglob("*")):
+        if not p.is_file() or p.suffix.lower() == ".json":
+            continue
+        raw = p.read_bytes()
+        by_hash[sha256(raw).hexdigest()] = raw
+        if p.suffix.lower() in (".csv", ".txt", ".eml"):
+            lf = raw.replace(b"\r\n", b"\n")
+            crlf = lf.replace(b"\n", b"\r\n")
+            by_hash.setdefault(sha256(lf).hexdigest(), lf)
+            by_hash.setdefault(sha256(crlf).hexdigest(), crlf)
+    return by_hash
 
 
 def restore_attachments(
@@ -260,11 +268,11 @@ def restore_attachments(
     files = _seed_files(seed_dir)
     restored = missing = 0
     for row in snapshot["tables"].get("attachment", []):
-        path = files.get(row["sha256"])
-        if path is None:
+        data = files.get(row["sha256"])
+        if data is None:
             missing += 1
             continue
-        storage.put(row["storage_key"], path.read_bytes())
+        storage.put(row["storage_key"], data)
         restored += 1
     return restored, missing
 

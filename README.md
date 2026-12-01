@@ -1,22 +1,26 @@
 # FlowPilot
 
-**Human-in-the-loop AI operations platform for inbound business email: tiered classification, department agents, approval workflow, and append-only audit trail.**
+**Human-in-the-loop AI operations platform for inbound business email: tiered classification, department agents, editable approval workflow with real effects (SMTP outbound, department records, signed webhooks), and append-only audit trail.**
 
-> **Türkçe özet:** FlowPilot, şirketlerin ortak posta kutularına gelen e-postaları (ve PDF/XLSX/CSV eklerini) kademeli yapay zekâ motoruyla (SubQ → Gemini → insan) doğru departmana yönlendiren, departman ajanlarıyla teklif çıkarma / fiyat güncelleme / yanıt taslağı gibi öneriler hazırlayan ve bunları insan onayından sonra tek bir yürütücüyle uygulayan açık kaynaklı bir platformdur. Aşağıda tek komutla (API anahtarı gerektirmeden) Docker kurulumu, sentetik ölçüm sonuçları ve mimari özet yer alır; iç tasarım belgeleri Türkçe olarak [`docs/`](docs/) klasöründedir ([`ILERLEME.md`](ILERLEME.md), [`docs/MIMARI.md`](docs/MIMARI.md), [`docs/KARARLAR.md`](docs/KARARLAR.md)).
+> **Türkçe özet:** FlowPilot, şirketlerin ortak posta kutularına gelen e-postaları (ve PDF/XLSX/CSV eklerini) kademeli yapay zekâ motoruyla (SubQ → Gemini → insan) doğru departmana yönlendiren, departman ajanlarıyla teklif çıkarma / fiyat güncelleme / yanıt taslağı gibi öneriler hazırlayan ve bunları insan düzenlemesi + onayından sonra tek bir yürütücüyle uygulayan (kayıt ekranları + CSV, SMTP giden kutusu, imzalı webhook) açık kaynaklı bir platformdur. Aşağıda tek komutla (API anahtarı gerektirmeden) Docker kurulumu, sentetik ölçüm sonuçları ve mimari özet yer alır; iç tasarım belgeleri Türkçe olarak [`docs/`](docs/) klasöründedir ([`ILERLEME.md`](ILERLEME.md), [`docs/MIMARI.md`](docs/MIMARI.md), [`docs/KARARLAR.md`](docs/KARARLAR.md)).
 
 ---
 
 ## Screenshots
 
-*All screenshots below are captured from the synthetic Atlas Endüstri demo dataset (`backend/seed/atlas/demo_snapshot.json`) running in Docker.*
+*All screenshots below are captured from the synthetic Atlas Endüstri demo dataset (`backend/seed/atlas/demo_snapshot.json`).*
 
 | Public Landing Page (`FLOWPILOT_PUBLIC_SITE=true`) | Operations Inbox |
 |---|---|
 | ![FlowPilot landing page](docs/images/landing.png) | ![FlowPilot inbox](docs/images/inbox.png) |
 
-| Email Detail & Agent Proposal Approval | Configurable Departments & Company Profile |
+| Email Detail & Agent Proposal Approval | Inline Proposal Editing & Outbound Mode Banner |
 |---|---|
-| ![Email detail with agent proposal](docs/images/email-proposal.png) | ![Departments settings](docs/images/departments.png) |
+| ![Email detail with agent proposal](docs/images/email-proposal.png) | ![Proposal editing form](docs/images/proposal-edit.png) |
+
+| Procurement Records & CSV Export | Configurable Departments & Company Profile |
+|---|---|
+| ![Procurement records screen](docs/images/procurement-records.png) | ![Departments settings](docs/images/departments.png) |
 
 ---
 
@@ -27,17 +31,38 @@ flowchart LR
     A["IMAP / Seed<br/>Ingest + Extract<br/>(PDF, XLSX, CSV)"] --> B["Cascade Classifier<br/>SubQ → Gemini → Human"]
     B -->|"confidence < threshold<br/>or unknown"| H["Manual Review<br/>(Human Triage)"]
     B -->|"routed"| C["Department Agent<br/>(e.g. Procurement)"]
+    B -.->|"email.routed"| W["Signed Webhook Queue<br/>(HMAC-SHA256 + SSRF Guard)"]
     H -->|"re-routed"| C
-    C --> D["Proposal<br/>(Validated, Pending)"]
-    D --> E{"Human Decision<br/>(Approve / Reject)"}
-    E -->|"Approve"| F["Single Core Executor<br/>(FOR UPDATE + SAVEPOINT)"]
+    C --> D["Proposal<br/>(Validated, Editable, Versioned)"]
+    D --> E{"Human Decision<br/>(Edit / Approve / Reject)"}
+    E -->|"Approve (expected_version)"| F["Single Core Executor<br/>(FOR UPDATE + SAVEPOINT)"]
     E -->|"Reject"| R["Rejected<br/>(Never Applied)"]
+    F --> DB[("Department Records<br/>+ CSV Export")]
+    F -->|"reply_draft (test/live)"| O["Outbound Email Queue<br/>(Worker SMTP Delivery)"]
+    F -->|"proposal.executed"| W
     A -.-> G[("Audit Trail<br/>(Append-only by app)")]
     B -.-> G
     C -.-> G
     F -.-> G
     R -.-> G
 ```
+
+---
+
+## Approval Has Real Effects
+
+Agents never mutate business tables or send external messages directly. Every proposal can be edited inline before approval (re-validated against its schema and deterministic checks, preserving `original_payload` in the audit trail) and is protected by optimistic locking (`version` + `expected_version` → `409 Conflict` if someone else edited it while you were reviewing).
+
+Once approved, the single core executor applies the proposal atomically:
+
+| Proposal Type | Effect on Approval |
+|---|---|
+| `record_quote` | Saves supplier quote and all line items to Procurement records (viewable in **Satın Alma → Kayıtlar**, exportable to Excel-compatible CSV). |
+| `purchase_draft` | Saves the selected per-item supplier comparison draft and total to Procurement records (exportable to CSV). |
+| `create_purchase_request` | Allocates the next sequential request number (`SAT-YYYY-NNN`) and saves the internal purchase request (exportable to CSV). |
+| `update_supplier_prices` | Records updated supplier unit prices in the Procurement price list with source email and approver links. |
+| `reply_draft` | Saves the reply to Procurement records and, when `FLOWPILOT_OUTBOUND_MODE` is `test` or `live` (never in demo mode), enqueues it into `outbound_email` in the same DB transaction for the worker to send via SMTP with threading headers (`In-Reply-To`, `References`, stable `Message-ID`). |
+| *All executed proposals* | Enqueues a signed `proposal.executed` webhook delivery (metadata + panel link only, never email body) when `FLOWPILOT_WEBHOOK_URL` and `FLOWPILOT_WEBHOOK_SECRET` are configured (disabled in demo mode). |
 
 ---
 
@@ -78,11 +103,11 @@ Measured on 30 synthetic quote documents including deliberate arithmetic/source 
 All architectural choices are recorded as ADRs in [`docs/KARARLAR.md`](docs/KARARLAR.md). Highlights:
 
 - **Tiered Classification & Fault Tolerance (ADR-013, ADR-018):** A calibrated fast decision model (SubQ) handles clear cases; uncertain emails escalate to Gemini; if both remain below threshold (`0.75`), the email goes to human triage. Transient LLM outages are bounded by a 20 s retry budget, a 45 s circuit breaker, and up to 3 deferrals before falling back to human review so one failing call never blocks the queue.
-- **Exactly-Once Proposal Execution (ADR-014):** Department agents never mutate business tables directly. They emit schema-validated `Proposal` records (`pending`). After human approval, a single core executor acquires a `SELECT ... FOR UPDATE` row lock and runs `apply()` inside a database `SAVEPOINT` in the same transaction as the status transition. Rejected proposals are never applied.
-- **Source & Arithmetic Verification (ADR-015, ADR-019):** Extracted quote figures are checked against the raw document text and recalculated arithmetically without silent auto-correction; issues surface as structured warnings/errors on the approval card. Duplicate quotes are suppressed and revised quotes are flagged via normalized quote number and content fingerprint.
-- **IMAP IDLE & Malformed-Email Resilience (ADR-017, ADR-021, ADR-024):** The worker tracks per-mailbox UID cursors in PostgreSQL, uses IMAP IDLE with polling fallback, enforces a 30 s command timeout, and supports UTF-7 folder names. Corrupt or unparseable RFC822 messages are preserved with a `parse_problem` note and raw `.eml` attachment, and sent directly to human review without invoking an LLM.
-- **Encrypted Mailbox Credentials (ADR-024):** Mailboxes configured in the admin UI (`/ayarlar/posta-kutulari`) store IMAP app passwords encrypted at rest using Fernet with HKDF key derivation (`FLOWPILOT_ENCRYPTION_KEY`), while remaining backwards compatible with read-only `.env` mailbox settings.
-- **Plugin Architecture & Enforced Boundaries (ADR-004, ADR-010, ADR-025):** Departments, intents, and company profile are configurable in PostgreSQL and matched by key to code-level agent plugins. Five [`import-linter`](backend/pyproject.toml) contracts run in CI to enforce that `core` never imports `departments`, departments never import each other, and `llm` stays independent.
+- **Editable Proposals, Optimistic Locking & Exactly-Once Execution (ADR-014, ADR-027):** Department agents never mutate business tables directly. Pending proposals can be edited inline with schema & deterministic re-validation (`original_payload` preserved); `version` + `expected_version` prevents approving unseen changes (`409 Conflict`). After approval, a single core executor acquires `SELECT ... FOR UPDATE` and runs `apply()` inside a `SAVEPOINT`. Rejected proposals are never applied.
+- **Transactional Outbox for SMTP & Signed Webhooks (ADR-027):** Neither SMTP nor webhook HTTP calls run inside the approval transaction. `apply()` writes to `outbound_email` / `webhook_delivery` atomically; the worker drains both queues with `FOR UPDATE SKIP LOCKED`, timeouts, exponential backoff, and stuck-`sending` recovery. Outbound supports `off` (default), `test` (reroutes all mail to a test address with `[TEST → ...]` prefix), and `live` — and is forced `off` in demo mode. Reply subjects preserve Turkish/Outlook prefixes (`Re:`, `RE:`, `Ynt:`, `Cvp:`, `AW:`).
+- **Source & Arithmetic Verification (ADR-015, ADR-019):** Extracted quote figures are checked against raw document text and recalculated arithmetically without silent auto-correction; issues surface as structured warnings/errors on the approval card. Duplicate quotes are suppressed and revised quotes are flagged via normalized quote number and content fingerprint.
+- **IMAP IDLE, Encrypted Mailboxes & Malformed-Email Resilience (ADR-017, ADR-021, ADR-024):** The worker tracks per-mailbox UID cursors in PostgreSQL, uses IMAP IDLE with polling fallback, enforces a 30 s command timeout, and supports UTF-7 folder names. Mailboxes configured in `/ayarlar/posta-kutulari` store IMAP/SMTP app passwords encrypted at rest (Fernet + HKDF); changing `host` or `smtp_host` requires re-entering the password so stored credentials are never sent to a different server. Corrupt RFC 822 emails are preserved as raw `.eml` attachments and routed straight to human review without invoking an LLM.
+- **Plugin Architecture & Enforced Boundaries (ADR-004, ADR-010, ADR-025):** Departments, intents, and company profile are configurable in PostgreSQL (`/ayarlar/departmanlar`) and matched by key to code-level plugins (agent, proposal types, read-only tools, and plugin HTTP routers mounted at the composition root). Five [`import-linter`](backend/pyproject.toml) contracts run in CI to enforce that `core` never imports `departments`, departments never import each other or `api`, and `llm` stays independent.
 
 ---
 
@@ -98,7 +123,7 @@ docker compose --profile app up --build
 
 On first boot, the container runs `alembic upgrade head` and loads the synthetic demo snapshot (`15` emails, `6` proposals, `5` attachments) using `FLOWPILOT_LLM_PROVIDER=fake` — no external API keys are needed.
 
-- Open **http://localhost:8000** to see the public landing page (`FLOWPILOT_PUBLIC_SITE=true`).
+- Open **http://localhost:8000** to see the public landing page (`FLOWPILOT_PUBLIC_SITE=true`) and pilot application form (`/kvkk` privacy template included).
 - Click **Canlı demoyu deneyin** (or go to `/giris`) and sign in with a demo account (password: `flowpilot-demo`):
   - Admin: `yonetici@atlas-endustri.example`
   - Procurement: `satinalma@atlas-endustri.example`
@@ -112,7 +137,7 @@ To stop and remove containers and demo data:
 docker compose --profile app down -v
 ```
 
-> **Live mode with IMAP worker:** The background worker intentionally refuses to start while `FLOWPILOT_DEMO_MODE=true` (ADR-022). To run both `web` and `worker` in non-demo mode:
+> **Live mode with IMAP/SMTP/Webhook worker:** The background worker intentionally refuses to start while `FLOWPILOT_DEMO_MODE=true` (ADR-022). `docker-compose.yml` forwards `FLOWPILOT_OUTBOUND_*`, `FLOWPILOT_SMTP_*`, `FLOWPILOT_WEBHOOK_*`, and `FLOWPILOT_PUBLIC_BASE_URL` to both `web` and `worker` (all default to `off`/empty). To run both services in non-demo mode:
 > ```bash
 > FLOWPILOT_DEMO_MODE=false docker compose --profile app --profile worker up --build
 > ```
@@ -169,23 +194,29 @@ All environment variables are documented in [`backend/.env.example`](backend/.en
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `FLOWPILOT_ENV` | `development` | Set to `production` behind HTTPS (`Secure` session cookies). |
+| `FLOWPILOT_ENV` | `development` | Set to `production` behind HTTPS (`Secure` session cookies, disables `http://localhost` webhooks). |
 | `FLOWPILOT_DATABASE_URL` | `postgresql+psycopg://...5433/flowpilot` | PostgreSQL connection string. |
 | `FLOWPILOT_SECRET_KEY` | `dev-secret-change-me` | Signs session cookies. **Must be changed in production.** |
-| `FLOWPILOT_ENCRYPTION_KEY` | *(empty)* | Encrypts stored IMAP passwords (Fernet/HKDF). **Set a dedicated random key in production.** |
+| `FLOWPILOT_ENCRYPTION_KEY` | *(empty)* | Encrypts stored IMAP/SMTP passwords (Fernet/HKDF). **Set a dedicated random key in production.** |
 | `FLOWPILOT_DECISION_ENGINE` | `llm` | Classifier engine: `llm`, `subq`, `clef`, or `cascade`. |
 | `FLOWPILOT_LLM_PROVIDER` | `fake` | Generative model provider: `fake` (tests/demo) or `gemini`. |
 | `GEMINI_API_KEY` / `SUBQ_API_KEY` | *(empty)* | Provider API keys for live classification and agents. |
 | `FLOWPILOT_PANEL_DIR` | *(empty)* | Directory of compiled frontend (`dist/`) served by FastAPI. |
-| `FLOWPILOT_DEMO_MODE` | `false` | Enables demo reset button/API; disables worker. Keep `false` in production. |
+| `FLOWPILOT_DEMO_MODE` | `false` | Enables demo reset button/API; disables worker, SMTP outbound, and webhooks. Keep `false` in production. |
 | `FLOWPILOT_PUBLIC_SITE` | `false` | Serves the public landing page and pilot application form at `/`. |
 | `FLOWPILOT_REPO_URL` | *(empty)* | GitHub link shown on the landing page (hidden when empty). |
 | `FLOWPILOT_DATA_CONTROLLER_NAME` / `FLOWPILOT_CONTACT_EMAIL` | *(empty)* | Populates the `/kvkk` privacy notice template. |
+| `FLOWPILOT_OUTBOUND_MODE` | `off` | Outbound email mode: `off` (save only), `test` (reroute to test recipient), or `live`. Always `off` in demo mode. |
+| `FLOWPILOT_OUTBOUND_TEST_RECIPIENT` | *(empty)* | Required when `FLOWPILOT_OUTBOUND_MODE=test`; all outbound mail goes here. |
+| `FLOWPILOT_SMTP_HOST` / `PORT` / `SECURITY` | *(empty)* / `465` / `ssl` | Optional SMTP settings for the `.env` mailbox (panel mailboxes store their own SMTP settings). |
+| `FLOWPILOT_OUTBOUND_MAX_ATTEMPTS` | `5` | Max SMTP retry attempts before marking an outbound email `failed`. |
 | `FLOWPILOT_WEBHOOK_URL` / `FLOWPILOT_WEBHOOK_SECRET` | *(empty)* | Signed webhook delivery for `proposal.executed` and `email.routed` (disabled when empty or in demo mode). |
+| `FLOWPILOT_WEBHOOK_TIMEOUT_SECONDS` / `MAX_ATTEMPTS` | `10` / `5` | Webhook HTTP timeout and max retry attempts. |
+| `FLOWPILOT_PUBLIC_BASE_URL` | *(empty)* | Optional base URL used to build full panel links in webhook payloads (e.g. `https://panel.example.com`). |
 
 ### Webhook Verification
 
-When `FLOWPILOT_WEBHOOK_URL` and `FLOWPILOT_WEBHOOK_SECRET` are configured (and `FLOWPILOT_DEMO_MODE=false`), the worker sends signed JSON notifications (`proposal.executed`, `email.routed`) containing only IDs, type, department, summary, and panel link (never email bodies). Requests include `X-FlowPilot-Timestamp` (Unix seconds) and `X-FlowPilot-Signature: sha256=<HMAC-SHA256>` computed over `"{timestamp}.{raw_body}"`:
+When `FLOWPILOT_WEBHOOK_URL` and `FLOWPILOT_WEBHOOK_SECRET` are configured (and `FLOWPILOT_DEMO_MODE=false`), the worker sends signed JSON notifications (`proposal.executed`, `email.routed`) containing only IDs, type, department, summary, and panel link (never email bodies). SSRF protection allows only `https://` (plus `http://localhost` in development), blocks private/loopback/link-local/reserved IP ranges after DNS resolution, and disables HTTP redirects. Requests include `X-FlowPilot-Timestamp` (Unix seconds) and `X-FlowPilot-Signature: sha256=<HMAC-SHA256>` computed over `"{timestamp}.{raw_body}"`:
 
 ```python
 import hashlib, hmac, time
@@ -224,11 +255,11 @@ FlowPilot/
 ├── backend/
 │   ├── src/flowpilot/
 │   │   ├── api/               # FastAPI routers, auth, panel static serving, pilot form
-│   │   ├── core/              # Models, ingestion, decision engine, proposals, executor, audit
-│   │   ├── departments/       # Plugin packages (procurement agent, finance, sales_orders, logistics)
+│   │   ├── core/              # Models, ingestion, decision engine, proposals, outbound, webhooks, audit
+│   │   ├── departments/       # Plugin packages (procurement agent + records API, finance, sales_orders, logistics)
 │   │   ├── llm/               # Provider-agnostic LLM & decision model clients
 │   │   ├── evals/             # Routing, extraction, and latency evaluation harnesses
-│   │   ├── worker.py          # Multi-mailbox IMAP IDLE + polling worker
+│   │   ├── worker.py          # Multi-mailbox IMAP IDLE + polling + outbound/webhook worker
 │   │   └── demo.py            # Snapshot export/import and demo reset
 │   ├── migrations/            # Alembic schema migrations
 │   ├── seed/atlas/            # Synthetic company dataset and demo_snapshot.json

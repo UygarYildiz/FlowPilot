@@ -3,6 +3,7 @@
 import json
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -127,6 +128,25 @@ def test_reset_restores_attachment_files_from_seed(tmp_path: Path) -> None:
 
     assert demo.restore_attachments(snapshot, storage, seed) == (1, 1)
     assert storage.get(f"sha256/{digest[:2]}/{digest}") == content
+
+
+def test_restore_attachments_handles_lf_crlf_line_endings(tmp_path: Path) -> None:
+    seed = tmp_path / "seed"
+    (seed / "attachments").mkdir(parents=True)
+    lf_bytes = b"kod;fiyat\nMKR-01;100\n"
+    crlf_bytes = b"kod;fiyat\r\nMKR-01;100\r\n"
+    (seed / "attachments" / "fiyat.csv").write_bytes(lf_bytes)
+    crlf_digest = sha256(crlf_bytes).hexdigest()
+    snapshot = {
+        "tables": {
+            "attachment": [
+                {"sha256": crlf_digest, "storage_key": f"sha256/{crlf_digest[:2]}/{crlf_digest}"}
+            ]
+        }
+    }
+    storage = MemoryStorage()
+    assert demo.restore_attachments(snapshot, storage, seed) == (1, 0)
+    assert storage.get(f"sha256/{crlf_digest[:2]}/{crlf_digest}") == crlf_bytes
 
 
 def test_unknown_table_or_version_is_refused(session: Session) -> None:

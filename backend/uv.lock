@@ -451,7 +451,7 @@ wheels = [
 
 [[package]]
 name = "flowpilot"
-version = "0.0.0"
+version = "1.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
@@ -474,7 +474,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "fpdf2" },
-    { name = "httpx2" },
     { name = "import-linter" },
     { name = "pyright" },
     { name = "pytest" },
@@ -503,7 +502,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "fpdf2", specifier = ">=2.9.0" },
-    { name = "httpx2", specifier = ">=2.16.2" },
     { name = "import-linter", specifier = ">=2.1" },
     { name = "pyright", specifier = ">=1.1.380" },
     { name = "pytest", specifier = ">=8" },
