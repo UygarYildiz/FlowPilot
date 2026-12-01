@@ -1,5 +1,5 @@
 // Ekrandaki sabit metinler tek yerde: panel dili değişirse yalnızca bu dosya çevrilir.
-import type { Counts, EmailStatus, Priority, ProposalStatus } from './api'
+import type { Counts, EmailStatus, Priority, ProposalStatus, Route } from './api'
 
 export const priorityLabel: Record<Priority, string> = {
   low: 'Düşük',
@@ -284,8 +284,25 @@ export function intentLabel(counts: Counts | undefined, department: string, inte
   return found?.label ?? intent
 }
 
-export function deptColor(key: string): string {
-  return `var(--color-dept-${key}, var(--color-dept-unknown))`
+export function routeDepartmentName(route: Route, counts: Counts | undefined): string {
+  if (route.department === UNKNOWN) return 'Hiçbir departman'
+  if (route.department_name && route.department_name !== route.department) {
+    return route.department_name
+  }
+  return departmentName(counts, route.department)
+}
+
+export function routeIntentLabel(route: Route, counts: Counts | undefined): string {
+  if (!route.intent) return 'İlgisiz ya da belirsiz'
+  if (route.intent_label && route.intent_label !== route.intent) {
+    return route.intent_label
+  }
+  return intentLabel(counts, route.department, route.intent)
+}
+
+export function routeDeptColor(route: Route, counts: Counts | undefined): string {
+  const fromCounts = counts?.departments.find((d) => d.key === route.department)?.color
+  return deptDotColor(route.department, fromCounts)
 }
 
 // Öneri verisindeki alan adlarının okunur karşılıkları (bilinmeyen ad olduğu gibi gösterilir).

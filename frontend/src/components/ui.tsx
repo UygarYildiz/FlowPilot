@@ -138,6 +138,7 @@ export function ConfirmDialog({
   title,
   description,
   warning,
+  error,
   confirmLabel,
   cancelLabel = 'Vazgeç',
   confirmVariant = 'danger-solid',
@@ -147,8 +148,9 @@ export function ConfirmDialog({
 }: {
   open: boolean
   title: string
-  description: string
+  description: ReactNode
   warning?: string | null
+  error?: string | null
   confirmLabel: string
   cancelLabel?: string
   confirmVariant?: ButtonVariant
@@ -186,10 +188,15 @@ export function ConfirmDialog({
         <h2 id="confirm-dialog-title" className="text-[15px] font-semibold text-text">
           {title}
         </h2>
-        <p className="mt-2 text-[13px] text-text-muted">{description}</p>
+        <div className="mt-2 text-[13px] text-text-muted">{description}</div>
         {warning && (
           <Alert tone="warning" className="mt-3">
             {warning}
+          </Alert>
+        )}
+        {error && (
+          <Alert tone="danger" role="alert" className="mt-3">
+            {error}
           </Alert>
         )}
         <div className="mt-5 flex justify-end gap-2">

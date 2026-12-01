@@ -878,7 +878,7 @@ export default function Departments() {
                         </Button>
                       ) : (
                         <Button
-                          variant="danger"
+                          variant="ghost"
                           size="sm"
                           onClick={() => setArchiveDeptTarget(dept)}
                         >
@@ -1003,7 +1003,6 @@ export default function Departments() {
                                           <Button
                                             variant="ghost"
                                             size="sm"
-                                            className="text-danger hover:text-danger"
                                             onClick={() =>
                                               setArchiveIntentTarget({
                                                 deptKey: dept.key,

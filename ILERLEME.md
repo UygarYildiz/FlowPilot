@@ -228,7 +228,10 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
    formu → kurulum anlatımı (README, tek komutla kurulum) → sürüm notu. Kodu Neon yazıyor, ben denetliyorum.
    **Şu an:** departman düzenlemenin arka tarafı bitti. Arayüzün yeni, daha kurumsal tasarımı onaylandı (sade yazı, nötr
    renkler, tablo düzeni, resmî dil); İlk tur bitti: menü, giriş ekranı ve yeni "Departmanlar" ekranı yeni
-   tasarımda ("Yönetim → Departmanlar"dan departman ve konu türü ekleyip düzenleyebilirsin). İkinci turda diğer ekranlar.
+   tasarımda ("Yönetim → Departmanlar"dan departman ve konu türü ekleyip düzenleyebilirsin). İkinci tur da bitti: gelen kutusu artık
+   düzenli bir tablo, e-posta sayfasındaki eğik "mühür" yerine sade bir karar kartı var, dil her yerde resmî.
+   **Senin kararın:** ajanın yanıt yazarken şirket politikalarına (yüklenen belgelere) bakıp kaynak göstermesi (RAG) —
+   kapanıştan önce mi yapalım, sonraya mı bırakalım?
 1. **Yapıldı:** ayar dosyasındaki kutun panele taşındı; artık "Posta kutuları"nda yanındaki Etkin/Kapalı anahtarıyla
    bağlantıyı kesip açabilirsin. Seninle birlikte denedik: kapatınca sistem 2 saniyede kutuyu bıraktı, açınca 30 saniye
    içinde yeniden bağlandı. Şu an etkin ve Gmail'e bağlı.

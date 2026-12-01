@@ -1,6 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { Search } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { Alert, Button, EmptyState, PageHeader } from '../components/ui'
 import { api, type AuditItem, type Counts } from '../lib/api'
 import { fullTime } from '../lib/format'
 import { keys, useCounts } from '../lib/hooks'
@@ -51,81 +53,120 @@ export default function AuditLog() {
   }
 
   return (
-    <div className="px-5 lg:px-10 py-8 max-w-6xl">
-      <header className="flex flex-wrap items-end gap-x-8 gap-y-4 justify-between">
-        <div className="max-w-2xl">
-          <h1 className="wide text-3xl font-extrabold">Denetim kaydı</h1>
-          <p className="mt-2 text-steel">
-            Sistemde olan her şey: kim, ne zaman, ne yaptı. Kayıtlar yalnızca eklenir; değiştirilemez ve silinemez.
-          </p>
-        </div>
-        <form onSubmit={submit} className="flex gap-2" role="search">
-          <input
-            className="field w-56"
-            placeholder="Kişi ya da işlem ara"
-            aria-label="Denetim kaydında ara"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <button className="btn btn-quiet">Ara</button>
-        </form>
-      </header>
+    <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-6xl space-y-5">
+      <PageHeader
+        title="Denetim kaydı"
+        subtitle="Sistemde gerçekleşen tüm işlemler; kayıtlar değiştirilemez ve silinemez."
+        actions={
+          <form onSubmit={submit} className="flex gap-2" role="search">
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-text-subtle"
+                strokeWidth={1.75}
+                aria-hidden
+              />
+              <input
+                className="field pl-8 w-56"
+                placeholder="Kullanıcı veya işlem ara"
+                aria-label="Denetim kaydında ara"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+            </div>
+            <Button type="submit" variant="secondary">
+              Ara
+            </Button>
+          </form>
+        }
+      />
 
-      {log.isError && <p className="mt-6 text-danger">{log.error.message}</p>}
+      {log.isPending && <p className="text-[13px] text-text-muted">Yükleniyor…</p>}
+      {log.isError && <Alert tone="danger">{log.error.message}</Alert>}
+
       {log.data && (
-        <>
-          <p className="mt-6 text-sm text-steel num">{log.data.total} kayıt</p>
+        <div className="space-y-3">
+          <p className="text-[12px] text-text-subtle num">{log.data.total} kayıt</p>
           {log.data.items.length === 0 ? (
-            <p className="mt-4 rounded-md border border-dashed border-rule px-5 py-4 text-steel">
-              {search ? `"${search}" için kayıt yok.` : 'Henüz kayıt yok.'}
-            </p>
+            <EmptyState
+              title={search ? `"${search}" için kayıt bulunamadı.` : 'Henüz denetim kaydı bulunmuyor.'}
+            />
           ) : (
-            <ol className="mt-3 divide-y divide-rule rounded-md border border-rule bg-panel">
-              {log.data.items.map((item) => {
-                const note = detail(item, counts.data)
-                return (
-                  <li
-                    key={item.id}
-                    className="grid gap-x-6 gap-y-1 px-5 py-3 md:grid-cols-[11rem_minmax(0,1fr)_minmax(0,14rem)]"
-                  >
-                    <p className="text-sm text-steel num">{fullTime(item.at)}</p>
-                    <div className="min-w-0">
-                      <p className="font-semibold">{describeAction(item.action)}</p>
-                      {item.email_subject !== null && (
-                        <Link to={`/eposta/${item.entity_id}`} className="text-sm underline break-words">
-                          {item.email_subject || '(konusuz)'}
-                        </Link>
-                      )}
-                      {note && <p className="text-sm text-ink/80 break-words">“{note}”</p>}
-                    </div>
-                    <p className="text-sm text-steel break-all md:text-right">{describeActor(item.actor)}</p>
-                  </li>
-                )
-              })}
-            </ol>
+            <div className="rounded-md border border-border bg-surface overflow-x-auto">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col" className="w-40">
+                      Tarih
+                    </th>
+                    <th scope="col" className="w-52">
+                      İşlem
+                    </th>
+                    <th scope="col">Kayıt / Özet</th>
+                    <th scope="col" className="w-52 text-right">
+                      Kullanıcı
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {log.data.items.map((item) => {
+                    const note = detail(item, counts.data)
+                    return (
+                      <tr key={item.id}>
+                        <td className="text-[12px] text-text-subtle num whitespace-nowrap">
+                          {fullTime(item.at)}
+                        </td>
+                        <td className="font-medium text-text">{describeAction(item.action)}</td>
+                        <td className="max-w-md">
+                          {item.email_subject !== null && (
+                            <Link
+                              to={`/eposta/${item.entity_id}`}
+                              className="block text-[13px] font-medium text-accent hover:underline truncate"
+                            >
+                              {item.email_subject || '(konusuz)'}
+                            </Link>
+                          )}
+                          {note && (
+                            <p className="text-[12px] text-text-muted break-words">“{note}”</p>
+                          )}
+                          {item.email_subject === null && !note && (
+                            <span className="text-[12px] text-text-subtle">—</span>
+                          )}
+                        </td>
+                        <td className="text-right text-[12px] text-text-muted break-all">
+                          {describeActor(item.actor)}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
+
           {log.data.total > PAGE && (
-            <div className="mt-4 flex items-center gap-3 text-sm">
-              <button
-                className="btn btn-quiet"
+            <div className="flex items-center gap-3 text-[12px]">
+              <Button
+                variant="secondary"
+                size="sm"
                 disabled={offset === 0}
                 onClick={() => go({ bas: Math.max(0, offset - PAGE) })}
               >
                 Daha yeni
-              </button>
-              <span className="text-steel num">
+              </Button>
+              <span className="text-text-subtle num">
                 {offset + 1}–{Math.min(offset + PAGE, log.data.total)} / {log.data.total}
               </span>
-              <button
-                className="btn btn-quiet"
+              <Button
+                variant="secondary"
+                size="sm"
                 disabled={offset + PAGE >= log.data.total}
                 onClick={() => go({ bas: offset + PAGE })}
               >
                 Daha eski
-              </button>
+              </Button>
             </div>
           )}
-        </>
+        </div>
       )}
     </div>
   )

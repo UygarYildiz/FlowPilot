@@ -1,32 +1,36 @@
 import type { Counts, Decision, Route, User } from '../lib/api'
 import { fullTime, percent } from '../lib/format'
-import { deptColor, departmentName, intentLabel, priorityLabel, UNKNOWN } from '../lib/text'
+import {
+  priorityLabel,
+  routeDepartmentName,
+  routeDeptColor,
+  routeIntentLabel,
+  UNKNOWN,
+} from '../lib/text'
+import { Alert, Badge, Button } from './ui'
 
 const THRESHOLD = 0.75
 
-/** Güven göstergesi: eşiğin (0,75) altı insana gider; çizgi eşiği gösterir. */
+/** Güven göstergesi: eşiğin (0,75) altı incelemeye gider; çizgi eşiği gösterir. */
 function Confidence({ value, color }: { value: number; color: string }) {
   return (
-    <div className="flex items-center gap-2" title={`Güven ${percent(value)}; ${percent(THRESHOLD)} altı insana gider`}>
-      <div className="relative h-1.5 w-24 rounded-full bg-rule overflow-hidden" aria-hidden>
-        <div className="absolute inset-y-0 left-0" style={{ width: `${value * 100}%`, background: color }} />
-        <div className="absolute inset-y-[-2px] w-px bg-ink/60" style={{ left: `${THRESHOLD * 100}%` }} />
+    <div
+      className="flex items-center gap-2"
+      title={`Güven ${percent(value)}; ${percent(THRESHOLD)} altı incelemeye gider`}
+    >
+      <div className="relative h-1.5 w-20 rounded-full bg-surface-subtle overflow-hidden" aria-hidden>
+        <div
+          className="absolute inset-y-0 left-0 rounded-full"
+          style={{ width: `${value * 100}%`, backgroundColor: color }}
+        />
+        <div
+          className="absolute inset-y-0 w-px bg-text/50"
+          style={{ left: `${THRESHOLD * 100}%` }}
+        />
       </div>
-      <span className="num text-sm font-semibold">{percent(value)}</span>
+      <span className="num text-[12px] font-medium text-text">{percent(value)}</span>
       <span className="sr-only">güven</span>
     </div>
-  )
-}
-
-function Stamp({ route, counts }: { route: Route; counts: Counts | undefined }) {
-  const color = deptColor(route.department)
-  return (
-    <span
-      className="wide inline-block rounded-[3px] border-2 px-2 py-0.5 text-sm font-extrabold -rotate-2 bg-white"
-      style={{ borderColor: color, color }}
-    >
-      {departmentName(counts, route.department)}
-    </span>
   )
 }
 
@@ -38,41 +42,53 @@ interface Props {
   donePending?: boolean
   /** Geçmiş kararlar için: işlem düğmeleri gösterilmez. */
   readOnly?: boolean
-  /** E-posta kapandıysa "insan baksın" uyarısı artık gösterilmez. */
+  /** E-posta kapandıysa inceleme uyarısı artık gösterilmez. */
   closed?: boolean
 }
 
-export default function RoutingSlip({ decision, counts, user, onDone, donePending, readOnly, closed }: Props) {
+export default function RoutingSlip({
+  decision,
+  counts,
+  user,
+  onDone,
+  donePending,
+  readOnly,
+  closed,
+}: Props) {
   const manual = decision.model === 'manual'
   return (
-    <div className="rounded-md border border-ink/20 bg-panel shadow-[0_1px_0_var(--color-rule),0_8px_24px_-16px_rgb(22_38_58/0.35)]">
-      <div className="flex items-baseline justify-between gap-4 border-b border-dashed border-rule px-5 py-3">
-        <h2 className="wide font-extrabold">Yönlendirme fişi</h2>
-        <p className="text-xs text-steel text-right">
-          {manual ? 'Elle düzeltildi' : `Yapay zekâ: ${decision.model.replace(/^[a-z]+:/, '')}`}
-          <br />
-          {fullTime(decision.created_at)}
-        </p>
+    <section className="rounded-md border border-border bg-surface">
+      <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
+        <h2 className="text-[14px] font-semibold text-text">Yönlendirme kararı</h2>
+        <div className="text-right text-[11px] text-text-subtle leading-snug">
+          <p>{manual ? 'Elle yönlendirildi' : `Yapay zekâ: ${decision.model.replace(/^[a-z]+:/, '')}`}</p>
+          <p className="num">{fullTime(decision.created_at)}</p>
+        </div>
       </div>
 
       {decision.needs_review && !closed && !readOnly && (
-        <div className="bg-signal-soft border-b border-signal px-5 py-3 text-sm">
-          <p className="font-bold">İnsan baksın</p>
-          <p className="text-ink/80">
-            {decision.review_reason?.includes('eşleşmedi')
-              ? 'Yapay zekâ bu e-postayı hiçbir departmanla eşleştiremedi.'
-              : decision.review_reason?.includes('eşiğin')
-                ? `Yapay zekâ kararından yeterince emin değil (${percent(THRESHOLD)} altı).`
-                : (decision.review_reason ?? 'Yapay zekâ geçerli bir karar üretemedi.')}
-          </p>
+        <div className="px-4 pt-3">
+          <Alert tone="warning">
+            <p className="font-semibold">İnceleme gerekli</p>
+            <p className="mt-0.5">
+              {decision.review_reason?.includes('eşleşmedi')
+                ? 'Yapay zekâ bu e-postayı herhangi bir departmanla eşleştiremedi.'
+                : decision.review_reason?.includes('eşiğin')
+                  ? `Yapay zekâ kararından yeterince emin değil (${percent(THRESHOLD)} altı).`
+                  : (decision.review_reason ?? 'Yapay zekâ geçerli bir karar üretemedi.')}
+            </p>
+          </Alert>
         </div>
       )}
 
-      <ol className="divide-y divide-rule">
+      <ol className="divide-y divide-border">
         {decision.routes.length === 0 && (
-          <li className="px-5 py-4 text-steel text-sm">Bu kararda departman yok.</li>
+          <li className="px-4 py-3 text-[13px] text-text-muted">Bu kararda departman bulunmuyor.</li>
         )}
         {decision.routes.map((route) => {
+          const deptName = routeDepartmentName(route, counts)
+          const intentName = routeIntentLabel(route, counts)
+          const color = routeDeptColor(route, counts)
           const canClose =
             !readOnly &&
             onDone !== undefined &&
@@ -81,41 +97,66 @@ export default function RoutingSlip({ decision, counts, user, onDone, donePendin
             !decision.needs_review &&
             (user.role === 'admin' || user.departments.includes(route.department))
           return (
-            <li key={route.id} className="px-5 py-4 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <Stamp route={route} counts={counts} />
+            <li key={route.id} className="px-4 py-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="size-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: color }}
+                    aria-hidden
+                  />
+                  <span className="text-[14px] font-semibold text-text">{deptName}</span>
+                  {route.department_archived && <Badge tone="warning">Arşivli</Badge>}
+                </div>
                 {route.department !== UNKNOWN && route.origin === 'ai' && (
-                  <Confidence value={route.confidence} color={deptColor(route.department)} />
+                  <Confidence value={route.confidence} color={color} />
                 )}
               </div>
-              <dl className="grid grid-cols-[7rem_1fr] gap-y-1 text-sm">
-                <dt className="text-steel">E-posta türü</dt>
-                <dd className="font-semibold">{intentLabel(counts, route.department, route.intent)}</dd>
+
+              <dl className="grid grid-cols-[6.5rem_1fr] gap-y-1 text-[13px]">
+                <dt className="text-text-subtle">Konu türü</dt>
+                <dd className="font-medium text-text">{intentName}</dd>
                 {route.department !== UNKNOWN && (
                   <>
-                    <dt className="text-steel">Öncelik</dt>
-                    <dd className={route.priority === 'urgent' || route.priority === 'high' ? 'font-semibold' : ''}>
-                      {priorityLabel[route.priority]}
+                    <dt className="text-text-subtle">Öncelik</dt>
+                    <dd>
+                      <Badge
+                        tone={
+                          route.priority === 'urgent'
+                            ? 'danger'
+                            : route.priority === 'high'
+                              ? 'warning'
+                              : 'neutral'
+                        }
+                      >
+                        {priorityLabel[route.priority]}
+                      </Badge>
                     </dd>
                   </>
                 )}
                 {route.suggested_action && (
                   <>
-                    <dt className="text-steel">Yapılacak iş</dt>
-                    <dd>{route.suggested_action}</dd>
+                    <dt className="text-text-subtle">Önerilen işlem</dt>
+                    <dd className="text-text-muted">{route.suggested_action}</dd>
                   </>
                 )}
               </dl>
+
               {route.status === 'done' ? (
-                <p className="text-sm text-steel">
+                <p className="text-[12px] text-text-subtle">
                   Kapatıldı: {route.done_by}
                   {route.done_at && `, ${fullTime(route.done_at)}`}
                 </p>
               ) : (
                 canClose && (
-                  <button className="btn btn-quiet text-sm" disabled={donePending} onClick={() => onDone?.(route)}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={donePending}
+                    onClick={() => onDone?.(route)}
+                  >
                     İşlendi olarak kapat
-                  </button>
+                  </Button>
                 )
               )}
             </li>
@@ -124,11 +165,15 @@ export default function RoutingSlip({ decision, counts, user, onDone, donePendin
       </ol>
 
       {decision.reasoning && (
-        <div className="border-t border-dashed border-rule px-5 py-3 text-sm">
-          <p className="text-steel">{manual ? 'Düzeltme gerekçesi' : 'Yapay zekânın gerekçesi'}</p>
-          <p className="mt-1 leading-relaxed whitespace-pre-line">{decision.reasoning}</p>
+        <div className="border-t border-border bg-surface-subtle/40 px-4 py-3 text-[13px]">
+          <p className="text-[12px] font-medium text-text-subtle">
+            {manual ? 'Düzeltme gerekçesi' : 'Karar gerekçesi'}
+          </p>
+          <p className="mt-1 text-text-muted leading-relaxed whitespace-pre-line">
+            {decision.reasoning}
+          </p>
         </div>
       )}
-    </div>
+    </section>
   )
 }

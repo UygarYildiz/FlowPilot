@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { type FormEvent, useEffect, useState } from 'react'
+import { Pencil, Trash2 } from 'lucide-react'
+import { type FormEvent, useState } from 'react'
+import { Alert, Badge, Button, ConfirmDialog, EmptyState, PageHeader } from '../components/ui'
 import {
   api,
   ApiError,
@@ -82,7 +84,6 @@ export default function Mailboxes() {
       form.username.trim() !== editing.username)
 
   const passwordMissingOnChange = connectionChanged && !form.password.trim()
-
   const selectedPreset = presets.data?.find((p) => p.key === form.presetKey)
 
   const selectPreset = (key: string) => {
@@ -213,33 +214,20 @@ export default function Mailboxes() {
     },
   })
 
-  useEffect(() => {
-    if (!deleteTarget) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !deleteMutation.isPending) setDeleteTarget(null)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [deleteTarget, deleteMutation.isPending])
-
   if (!isAdmin) {
     return (
-      <div className="px-5 lg:px-10 py-8 max-w-4xl">
-        <h1 className="wide text-3xl font-extrabold">{MAILBOX_TEXT.pageTitle}</h1>
-        <p role="alert" className="mt-6 rounded-md border border-danger bg-panel px-4 py-3 text-danger">
-          {MAILBOX_TEXT.forbidden}
-        </p>
+      <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-4xl space-y-4">
+        <PageHeader title={MAILBOX_TEXT.pageTitle} />
+        <Alert tone="danger">{MAILBOX_TEXT.forbidden}</Alert>
       </div>
     )
   }
 
   if (isDemo) {
     return (
-      <div className="px-5 lg:px-10 py-8 max-w-4xl">
-        <h1 className="wide text-3xl font-extrabold">{MAILBOX_TEXT.pageTitle}</h1>
-        <p role="alert" className="mt-6 rounded-md border border-danger bg-panel px-4 py-3 text-danger">
-          {MAILBOX_TEXT.demoBlocked}
-        </p>
+      <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-4xl space-y-4">
+        <PageHeader title={MAILBOX_TEXT.pageTitle} />
+        <Alert tone="danger">{MAILBOX_TEXT.demoBlocked}</Alert>
       </div>
     )
   }
@@ -274,74 +262,52 @@ export default function Mailboxes() {
     : null
 
   return (
-    <div className="px-5 lg:px-10 py-8 max-w-5xl">
-      <header className="max-w-2xl">
-        <h1 className="wide text-3xl font-extrabold">{MAILBOX_TEXT.pageTitle}</h1>
-        <p className="mt-2 text-steel">{MAILBOX_TEXT.pageSubtitle}</p>
-      </header>
+    <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-5xl space-y-6">
+      <PageHeader title={MAILBOX_TEXT.pageTitle} subtitle={MAILBOX_TEXT.pageSubtitle} />
 
       {notice && (
-        <div
-          role="status"
-          className="mt-6 flex items-center justify-between gap-4 rounded-md border border-ok bg-panel px-4 py-2.5 text-sm text-ok"
-        >
-          <span>{notice}</span>
-          <button
-            type="button"
-            className="underline text-steel hover:text-ink cursor-pointer"
-            onClick={() => setNotice(null)}
-          >
-            Kapat
-          </button>
-        </div>
+        <Alert tone="success" onClose={() => setNotice(null)}>
+          {notice}
+        </Alert>
       )}
 
-      <section className="mt-6" aria-label="Kayıtlı posta kutuları">
-        {mailboxes.isPending && <p className="text-steel">{MAILBOX_TEXT.loading}</p>}
+      <section aria-label="Kayıtlı posta kutuları">
+        {mailboxes.isPending && <p className="text-[13px] text-text-muted">{MAILBOX_TEXT.loading}</p>}
         {mailboxes.isError && (
-          <p role="alert" className="text-danger">
+          <Alert tone="danger">
             {mailboxes.error instanceof ApiError && mailboxes.error.status === 404
               ? MAILBOX_TEXT.demoBlocked
               : mailboxes.error.message}
-          </p>
+          </Alert>
         )}
         {mailboxes.data && mailboxes.data.items.length === 0 && (
-          <p className="rounded-md border border-dashed border-rule px-5 py-4 text-steel">
-            {MAILBOX_TEXT.emptyList}
-          </p>
+          <EmptyState title={MAILBOX_TEXT.emptyList} />
         )}
         {mailboxes.data && mailboxes.data.items.length > 0 && (
-          <ul className="divide-y divide-rule rounded-md border border-rule bg-panel">
+          <ul className="divide-y divide-border rounded-md border border-border bg-surface">
             {mailboxes.data.items.map((mb) => {
               const isEnv = mb.source === 'env'
               return (
                 <li
                   key={mb.id ?? `env-${mb.username}-${mb.host}-${mb.folder}`}
-                  className="flex flex-wrap items-start justify-between gap-4 px-5 py-4"
+                  className="flex flex-wrap items-start justify-between gap-4 px-4 py-3.5"
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-ink">{mb.name}</span>
-                      <span
-                        className={`rounded px-2 py-0.5 text-xs font-medium ${
-                          mb.enabled
-                            ? 'bg-ok/10 text-ok'
-                            : 'bg-steel/15 text-steel'
-                        }`}
-                      >
+                      <span className="text-[14px] font-semibold text-text">{mb.name}</span>
+                      <Badge tone={mb.enabled ? 'success' : 'neutral'}>
                         {mb.enabled ? MAILBOX_TEXT.enabledLabel : MAILBOX_TEXT.disabledLabel}
-                      </span>
-                      {isEnv && (
-                        <span className="rounded border border-rule bg-paper px-2 py-0.5 text-xs text-steel">
-                          {MAILBOX_TEXT.envBadge}
-                        </span>
-                      )}
+                      </Badge>
+                      {isEnv && <Badge>{MAILBOX_TEXT.envBadge}</Badge>}
                     </div>
-                    <p className="text-sm text-ink/80 break-all">
-                      {mb.username} · <span className="num">{mb.host}:{mb.port}</span> ·{' '}
-                      <span className="font-medium">{mb.folder}</span>
+                    <p className="text-[13px] text-text-muted break-all">
+                      {mb.username} ·{' '}
+                      <span className="font-mono text-[12px] num">
+                        {mb.host}:{mb.port}
+                      </span>{' '}
+                      · <span className="font-medium text-text">{mb.folder}</span>
                     </p>
-                    <p className="text-xs text-steel">
+                    <p className="text-[12px] text-text-subtle">
                       {!mb.enabled ? (
                         MAILBOX_TEXT.disabledStatus
                       ) : mb.last_error ? (
@@ -357,55 +323,55 @@ export default function Mailboxes() {
                       )}
                     </p>
                     {isEnv && (
-                      <p className="text-xs text-steel">{MAILBOX_TEXT.importEnvHint}</p>
+                      <p className="text-[12px] text-text-subtle">{MAILBOX_TEXT.importEnvHint}</p>
                     )}
                   </div>
                   {isEnv ? (
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        className="btn btn-quiet text-sm"
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         disabled={importEnvMutation.isPending}
                         onClick={() => importEnvMutation.mutate()}
                       >
                         {importEnvMutation.isPending
                           ? MAILBOX_TEXT.importEnvPending
                           : MAILBOX_TEXT.importEnvButton}
-                      </button>
+                      </Button>
                     </div>
                   ) : (
                     mb.id && (
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           role="switch"
                           aria-checked={mb.enabled}
                           aria-label={`${mb.name} ${mb.enabled ? MAILBOX_TEXT.enabledLabel : MAILBOX_TEXT.disabledLabel}`}
-                          disabled={toggleMutation.isPending && toggleMutation.variables?.id === mb.id}
-                          className={`btn btn-quiet text-sm ${mb.enabled ? 'text-ok' : 'text-steel'}`}
+                          disabled={
+                            toggleMutation.isPending && toggleMutation.variables?.id === mb.id
+                          }
                           onClick={() =>
                             mb.id && toggleMutation.mutate({ id: mb.id, enabled: !mb.enabled })
                           }
                         >
                           {mb.enabled ? MAILBOX_TEXT.enabledLabel : MAILBOX_TEXT.disabledLabel}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-quiet text-sm"
-                          onClick={() => startEdit(mb)}
-                        >
+                        </Button>
+                        <Button variant="secondary" size="sm" onClick={() => startEdit(mb)}>
+                          <Pencil className="size-3.5" strokeWidth={1.75} aria-hidden />
                           {MAILBOX_TEXT.editButton}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-quiet text-sm text-danger"
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           onClick={() => {
                             deleteMutation.reset()
                             setDeleteTarget(mb)
                           }}
                         >
+                          <Trash2 className="size-3.5" strokeWidth={1.75} aria-hidden />
                           {MAILBOX_TEXT.deleteButton}
-                        </button>
+                        </Button>
                       </div>
                     )
                   )}
@@ -416,26 +382,25 @@ export default function Mailboxes() {
         )}
       </section>
 
-      <section className="mt-8 rounded-md border border-rule bg-panel p-6" aria-labelledby="mailbox-form-heading">
+      <section
+        className="rounded-md border border-border bg-surface p-5"
+        aria-labelledby="mailbox-form-heading"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="mailbox-form-heading" className="wide text-xl font-bold">
+          <h2 id="mailbox-form-heading" className="text-[14px] font-semibold text-text">
             {editing ? MAILBOX_TEXT.editHeading : MAILBOX_TEXT.addHeading}
           </h2>
           {editing && (
-            <button
-              type="button"
-              className="text-sm underline text-steel hover:text-ink cursor-pointer"
-              onClick={resetForm}
-            >
+            <Button variant="ghost" size="sm" onClick={resetForm}>
               {MAILBOX_TEXT.cancelEdit}
-            </button>
+            </Button>
           )}
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
           {presets.data && presets.data.length > 0 && (
             <div>
-              <label htmlFor="mb-preset" className="block text-sm font-medium text-ink">
+              <label htmlFor="mb-preset" className="block text-[12px] font-medium text-text">
                 {MAILBOX_TEXT.providerLabel}
               </label>
               <select
@@ -452,7 +417,7 @@ export default function Mailboxes() {
                 ))}
               </select>
               {selectedPreset && (
-                <p className="mt-1.5 text-xs text-steel">
+                <p className="mt-1 text-[12px] text-text-subtle">
                   {selectedPreset.note}
                   {selectedPreset.help_url && (
                     <>
@@ -461,7 +426,7 @@ export default function Mailboxes() {
                         href={selectedPreset.help_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="underline text-ink"
+                        className="text-accent hover:underline"
                       >
                         {MAILBOX_TEXT.helpLinkLabel}
                       </a>
@@ -472,9 +437,9 @@ export default function Mailboxes() {
             </div>
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-3.5 sm:grid-cols-2">
             <div>
-              <label htmlFor="mb-name" className="block text-sm font-medium text-ink">
+              <label htmlFor="mb-name" className="block text-[12px] font-medium text-text">
                 {MAILBOX_TEXT.nameLabel}
               </label>
               <input
@@ -489,7 +454,7 @@ export default function Mailboxes() {
             </div>
 
             <div>
-              <label htmlFor="mb-username" className="block text-sm font-medium text-ink">
+              <label htmlFor="mb-username" className="block text-[12px] font-medium text-text">
                 {MAILBOX_TEXT.usernameLabel}
               </label>
               <input
@@ -504,9 +469,9 @@ export default function Mailboxes() {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-[1fr_7rem]">
+          <div className="grid gap-3.5 sm:grid-cols-[1fr_7rem]">
             <div>
-              <label htmlFor="mb-host" className="block text-sm font-medium text-ink">
+              <label htmlFor="mb-host" className="block text-[12px] font-medium text-text">
                 {MAILBOX_TEXT.hostLabel}
               </label>
               <input
@@ -521,7 +486,7 @@ export default function Mailboxes() {
             </div>
 
             <div>
-              <label htmlFor="mb-port" className="block text-sm font-medium text-ink">
+              <label htmlFor="mb-port" className="block text-[12px] font-medium text-text">
                 {MAILBOX_TEXT.portLabel}
               </label>
               <input
@@ -537,9 +502,9 @@ export default function Mailboxes() {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-3.5 sm:grid-cols-2">
             <div>
-              <label htmlFor="mb-password" className="block text-sm font-medium text-ink">
+              <label htmlFor="mb-password" className="block text-[12px] font-medium text-text">
                 {MAILBOX_TEXT.passwordLabel}
               </label>
               <input
@@ -552,12 +517,12 @@ export default function Mailboxes() {
                 onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
               />
               {editing && !connectionChanged && (
-                <p className="mt-1 text-xs text-steel">{MAILBOX_TEXT.passwordEditHint}</p>
+                <p className="mt-1 text-[11px] text-text-subtle">{MAILBOX_TEXT.passwordEditHint}</p>
               )}
             </div>
 
             <div>
-              <label htmlFor="mb-folder" className="block text-sm font-medium text-ink">
+              <label htmlFor="mb-folder" className="block text-[12px] font-medium text-text">
                 {MAILBOX_TEXT.folderLabel}
               </label>
               {folderOptions && !customFolderMode ? (
@@ -592,7 +557,7 @@ export default function Mailboxes() {
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
+          <label className="flex items-center gap-2 text-[13px] text-text cursor-pointer">
             <input
               type="checkbox"
               checked={form.enabled}
@@ -602,26 +567,12 @@ export default function Mailboxes() {
           </label>
 
           {passwordMissingOnChange && (
-            <p role="alert" className="text-sm text-danger">
-              {MAILBOX_TEXT.passwordRequiredOnChange}
-            </p>
+            <Alert tone="danger">{MAILBOX_TEXT.passwordRequiredOnChange}</Alert>
           )}
-
-          {formError && !passwordMissingOnChange && (
-            <p role="alert" className="text-sm text-danger">
-              {formError}
-            </p>
-          )}
+          {formError && !passwordMissingOnChange && <Alert tone="danger">{formError}</Alert>}
 
           {testResult && (
-            <div
-              role={testResult.ok ? 'status' : 'alert'}
-              className={`rounded-md border px-4 py-2.5 text-sm ${
-                testResult.ok
-                  ? 'border-ok text-ok bg-paper'
-                  : 'border-danger text-danger bg-paper'
-              }`}
-            >
+            <Alert tone={testResult.ok ? 'success' : 'danger'}>
               {testResult.ok
                 ? testResult.message_count !== null
                   ? MAILBOX_TEXT.testConnected(
@@ -630,13 +581,12 @@ export default function Mailboxes() {
                     )
                   : MAILBOX_TEXT.testConnectedNoCount
                 : testResult.error}
-            </div>
+            </Alert>
           )}
 
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <button
-              type="button"
-              className="btn btn-quiet"
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <Button
+              variant="secondary"
               disabled={
                 testMutation.isPending ||
                 passwordMissingOnChange ||
@@ -646,69 +596,36 @@ export default function Mailboxes() {
               onClick={handleTest}
             >
               {testMutation.isPending ? MAILBOX_TEXT.testingButton : MAILBOX_TEXT.testButton}
-            </button>
-            <button
-              type="submit"
-              className="btn"
-              disabled={saveMutation.isPending || passwordMissingOnChange}
-            >
+            </Button>
+            <Button type="submit" disabled={saveMutation.isPending || passwordMissingOnChange}>
               {saveMutation.isPending ? MAILBOX_TEXT.savingButton : MAILBOX_TEXT.saveButton}
-            </button>
+            </Button>
           </div>
         </form>
       </section>
 
-      {deleteTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 px-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="mailbox-delete-title"
-        >
-          <div className="w-full max-w-md rounded-md border border-rule bg-panel p-6 shadow-lg">
-            <h2 id="mailbox-delete-title" className="wide text-lg font-bold text-ink">
-              {MAILBOX_TEXT.deleteTitle}
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-steel">
-              {MAILBOX_TEXT.deleteBody}
-            </p>
-            <p className="mt-1 text-sm font-medium text-ink">{deleteTarget.name}</p>
-            {deleteTarget.in_env && (
-              <p
-                role="note"
-                className="mt-3 rounded-md border border-rule bg-paper px-3 py-2 text-xs text-ink"
-              >
-                {MAILBOX_TEXT.deleteEnvWarning}
-              </p>
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title={MAILBOX_TEXT.deleteTitle}
+        description={
+          <>
+            <p>{MAILBOX_TEXT.deleteBody}</p>
+            {deleteTarget && (
+              <p className="mt-1 font-medium text-text">{deleteTarget.name}</p>
             )}
-
-            {deleteMutation.isError && (
-              <p role="alert" className="mt-3 text-sm text-danger">
-                {deleteMutation.error.message}
-              </p>
-            )}
-
-            <div className="mt-6 flex justify-end gap-2">
-              <button
-                type="button"
-                className="btn btn-quiet"
-                disabled={deleteMutation.isPending}
-                onClick={() => setDeleteTarget(null)}
-              >
-                {MAILBOX_TEXT.deleteCancel}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={deleteMutation.isPending}
-                onClick={() => deleteTarget.id && deleteMutation.mutate(deleteTarget.id)}
-              >
-                {deleteMutation.isPending ? MAILBOX_TEXT.deleting : MAILBOX_TEXT.deleteConfirm}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </>
+        }
+        warning={deleteTarget?.in_env ? MAILBOX_TEXT.deleteEnvWarning : null}
+        error={deleteMutation.isError ? deleteMutation.error.message : null}
+        confirmLabel={deleteMutation.isPending ? MAILBOX_TEXT.deleting : MAILBOX_TEXT.deleteConfirm}
+        cancelLabel={MAILBOX_TEXT.deleteCancel}
+        confirmVariant="danger-solid"
+        pending={deleteMutation.isPending}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget?.id) deleteMutation.mutate(deleteTarget.id)
+        }}
+      />
     </div>
   )
 }

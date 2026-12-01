@@ -98,7 +98,7 @@ export default function Layout() {
   }
 
   return (
-    <div className="min-h-screen bg-bg lg:grid lg:grid-cols-[15rem_1fr]">
+    <div className="min-h-screen bg-bg lg:grid lg:grid-cols-[248px_1fr]">
       <aside className="border-b lg:border-b-0 lg:border-r border-border bg-surface px-3 py-4 lg:min-h-screen flex flex-col gap-5">
         <div className="px-2">
           <p className="text-[15px] font-semibold tracking-[-0.01em] text-text">FlowPilot</p>

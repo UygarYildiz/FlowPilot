@@ -90,9 +90,10 @@ test('gelen kutusunu ve inceleme rozetini gösterir', async () => {
     },
   })
   renderAt('/')
-  expect(await screen.findByText('Fiyat teklifimiz')).toBeDefined()
-  expect(screen.getByText('Yeni teklif')).toBeDefined()
-  expect(screen.getAllByText('İnsan baksın').length).toBeGreaterThan(0)
+  expect((await screen.findAllByText('Fiyat teklifimiz')).length).toBeGreaterThan(0)
+  expect(screen.getAllByText('Yeni teklif').length).toBeGreaterThan(0)
+  expect(screen.getAllByText('İnceleme gerekli').length).toBeGreaterThan(0)
+  expect(screen.getByText('İnceleme bekleyenler')).toBeDefined()
 })
 
 const ADMIN = {

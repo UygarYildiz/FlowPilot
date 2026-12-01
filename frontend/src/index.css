@@ -3,7 +3,6 @@
 /*
  * FlowPilot paneli — kurumsal B2B tasarım sistemi (docs/TASARIM.md).
  * Nötr gri zemin/yüzey + tek kurumsal vurgu + WCAG AA (>= 4.5:1) kontrastlı durum renkleri.
- * Eski token takma adları Tur B bitene kadar mevcut sayfalar için geçici olarak korunur.
  */
 @theme {
   --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -29,22 +28,6 @@
   --color-warning-soft: #fffbeb;
   --color-danger: #b91c1c;
   --color-danger-soft: #fef2f2;
-
-  /* Geçici takma adlar (Tur B'de kaldırılacak) */
-  --color-ground: #f8fafc;
-  --color-panel: #ffffff;
-  --color-ink: #0f172a;
-  --color-steel: #475569;
-  --color-rule: #e2e8f0;
-  --color-signal: #b45309;
-  --color-signal-soft: #fffbeb;
-  --color-ok: #166534;
-
-  --color-dept-procurement: #0f766e;
-  --color-dept-finance: #3730a3;
-  --color-dept-sales_orders: #9d174d;
-  --color-dept-logistics: #166534;
-  --color-dept-unknown: #64748b;
 }
 
 @layer base {
@@ -137,15 +120,13 @@
     cursor: not-allowed;
   }
 
-  .btn-secondary,
-  .btn-quiet {
+  .btn-secondary {
     background: var(--color-surface);
     color: var(--color-text);
     border-color: var(--color-border-strong);
   }
 
-  .btn-secondary:hover:not(:disabled),
-  .btn-quiet:hover:not(:disabled) {
+  .btn-secondary:hover:not(:disabled) {
     background: var(--color-surface-subtle);
     border-color: var(--color-text-subtle);
   }

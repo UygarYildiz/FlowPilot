@@ -100,11 +100,17 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
    `demo_snapshot.json`'a yeni 3 tablo eklendi (yapay zekâ yeniden çalıştırılmadı), commit;
    (2) düzenleme API'si **yapıldı** (`/api/settings/company`, `/api/departments*`; kilitli intent'ler, arşiv, sıralama, üst sınırlar,
    demo modunda açık; 211 test), (3) panel ekranı — kurumsal tasarım diliyle (`docs/TASARIM.md`): **Tur A yapıldı** (tasarım temeli, menü, giriş, `/ayarlar/departmanlar`;
-   Inter uygulama içinden, `lucide-react`; 23 panel testi; tarayıcıda denendi), Tur B (mevcut ekranlar) Neon'da, (4) hazır şablonlar + "Dene". Neon modeli `gemini-4-neon-medium` (kullanıcı isteği).
+   Inter uygulama içinden, `lucide-react`; 23 panel testi; tarayıcıda denendi), **Tur B yapıldı** (gelen kutusu tablosu + mobil, e-posta sayfası karar kartı,
+   denetim tablosu, posta kutuları, eski tokenlar silindi; 23 panel testi; tarayıcıda denendi). Kalan küçük not: gelen kutusunda
+   "Departman / Tür" etiketi dar sütunda kırılıyor. (4) şablonlar + "Dene" sonraya; (4) hazır şablonlar + "Dene". Neon modeli `gemini-4-neon-medium` (kullanıcı isteği).
 7. Sonra: README/GIF (kullanıcı: sonra), CHANGELOG `v1.0.0`, yayın (Render: web + worker).
 8. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
 
 ## Açık sorular
+- **Politika belgeleriyle RAG (kullanıcı sorusu 2026-12-01, karar bekleniyor):** yönetici departman başına politika belgesi
+  yükler → pgvector (mevcut PostgreSQL) → ajanın salt-okunur "politikalarda ara" aracı → taslakta kaynak gösterme + sayı
+  kontrolü politika metnini de kapsar → 20–30 soruluk ölçüm (doğru bölüm ilk 3'te, iddia kaynakla destekli). Öneri: Tur B'den
+  sonra, README'den önce (3 adım) ya da v1.1.
 - **Kişisel Gmail INBOX izleniyor (kullanıcı kararı 2026-12-01: açık kalsın):** "Genel" kutusu tüm gelen kutusunu izliyor; yeni
   kişisel e-postalar SubQ'ya gidiyor (Gemini'ye değil; hiçbir departmana uymayan → inceleme). Etiketle sınırlama önerildi.
   Dev DB'deki gerçek e-postalar (5 + Instagram) silinmedi; silme kullanıcı onayı ister.

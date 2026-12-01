@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { RotateCcw } from 'lucide-react'
+import { useState } from 'react'
 import { api, type DemoResetResult } from '../lib/api'
 import {
   DEMO_RESET_BUTTON,
@@ -9,6 +10,7 @@ import {
   DEMO_RESET_CONFIRM_TITLE,
   DEMO_RESET_PENDING,
 } from '../lib/text'
+import { ConfirmDialog } from './ui'
 
 interface Props {
   onSuccess: (result: DemoResetResult) => void
@@ -25,15 +27,6 @@ export default function DemoResetControl({ onSuccess }: Props) {
     },
   })
 
-  useEffect(() => {
-    if (!open) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !reset.isPending) setOpen(false)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, reset.isPending])
-
   const openDialog = () => {
     reset.reset()
     setOpen(true)
@@ -43,52 +36,25 @@ export default function DemoResetControl({ onSuccess }: Props) {
     <>
       <button
         type="button"
-        className="mt-3 block text-left underline text-steel hover:text-ink cursor-pointer"
+        className="mt-2.5 inline-flex items-center gap-1.5 text-[12px] font-medium text-text-muted hover:text-text cursor-pointer"
         onClick={openDialog}
       >
+        <RotateCcw className="size-3.5" strokeWidth={1.75} aria-hidden />
         {DEMO_RESET_BUTTON}
       </button>
 
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 px-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="demo-reset-title"
-        >
-          <div className="w-full max-w-md rounded-md border border-rule bg-panel p-6 shadow-lg">
-            <h2 id="demo-reset-title" className="wide text-lg font-bold text-ink">
-              {DEMO_RESET_CONFIRM_TITLE}
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-steel">{DEMO_RESET_CONFIRM_BODY}</p>
-
-            {reset.isError && (
-              <p role="alert" className="mt-3 text-sm text-danger">
-                {reset.error.message}
-              </p>
-            )}
-
-            <div className="mt-6 flex justify-end gap-2">
-              <button
-                type="button"
-                className="btn btn-quiet"
-                disabled={reset.isPending}
-                onClick={() => setOpen(false)}
-              >
-                {DEMO_RESET_CONFIRM_CANCEL}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={reset.isPending}
-                onClick={() => reset.mutate()}
-              >
-                {reset.isPending ? DEMO_RESET_PENDING : DEMO_RESET_CONFIRM_OK}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={open}
+        title={DEMO_RESET_CONFIRM_TITLE}
+        description={DEMO_RESET_CONFIRM_BODY}
+        error={reset.isError ? reset.error.message : null}
+        confirmLabel={reset.isPending ? DEMO_RESET_PENDING : DEMO_RESET_CONFIRM_OK}
+        cancelLabel={DEMO_RESET_CONFIRM_CANCEL}
+        confirmVariant="danger-solid"
+        pending={reset.isPending}
+        onCancel={() => setOpen(false)}
+        onConfirm={() => reset.mutate()}
+      />
     </>
   )
 }

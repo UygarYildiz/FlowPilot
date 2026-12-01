@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import type { AgentRun, Counts, Proposal, User } from '../lib/api'
 import { fullTime } from '../lib/format'
-import ProposalPayload from './ProposalPayload'
 import { agentNoProposalText, departmentName, describeActor, proposalStatusLabel } from '../lib/text'
+import ProposalPayload from './ProposalPayload'
+import { Alert, Badge, Button } from './ui'
 
-const STATUS_STYLE: Record<Proposal['status'], string> = {
-  pending: 'bg-signal-soft text-ink border-signal',
-  approved: 'text-steel border-rule',
-  rejected: 'text-steel border-rule',
-  executed: 'text-ok border-ok',
-  failed: 'text-danger border-danger',
+const STATUS_TONE: Record<Proposal['status'], 'warning' | 'neutral' | 'success' | 'danger'> = {
+  pending: 'warning',
+  approved: 'neutral',
+  rejected: 'neutral',
+  executed: 'success',
+  failed: 'danger',
 }
 
 interface CardProps {
@@ -27,43 +28,46 @@ function ProposalCard({ proposal, canDecide, pending, onApprove, onReject, onRet
   const decidable = canDecide && proposal.current
 
   return (
-    <li className="rounded-md border border-rule bg-panel px-4 py-3">
+    <li className="rounded-md border border-border bg-surface p-3.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-xs text-steel">{proposal.type_label}</p>
-          <p className="font-semibold leading-snug">{proposal.summary || proposal.type_label}</p>
+          <p className="text-[11px] font-medium text-text-subtle">{proposal.type_label}</p>
+          <p className="text-[13px] font-semibold text-text leading-snug">
+            {proposal.summary || proposal.type_label}
+          </p>
         </div>
-        <span className={`shrink-0 rounded border px-1.5 py-0.5 text-xs font-bold ${STATUS_STYLE[proposal.status]}`}>
-          {proposalStatusLabel[proposal.status]}
-        </span>
+        <Badge tone={STATUS_TONE[proposal.status]}>{proposalStatusLabel[proposal.status]}</Badge>
       </div>
       {!proposal.current && (
-        <p className="mt-2 text-xs text-steel">Yönlendirme düzeltildiği için bu öneri artık geçerli değil.</p>
+        <p className="mt-2 text-[12px] text-text-subtle">
+          Yönlendirme düzeltildiği için bu öneri artık geçerli değil.
+        </p>
       )}
 
       <ProposalPayload data={proposal.payload} />
 
       {proposal.decided_by && proposal.status !== 'pending' && (
-        <p className="mt-3 text-xs text-steel">
-          {proposal.status === 'rejected' ? 'Reddeden' : 'Onaylayan'}: {describeActor(proposal.decided_by)}
+        <p className="mt-3 text-[12px] text-text-subtle">
+          {proposal.status === 'rejected' ? 'Reddeden' : 'Onaylayan'}:{' '}
+          {describeActor(proposal.decided_by)}
           {proposal.decided_at && `, ${fullTime(proposal.decided_at)}`}
         </p>
       )}
-      {proposal.reason && <p className="mt-1 text-sm">“{proposal.reason}”</p>}
+      {proposal.reason && <p className="mt-1 text-[13px] text-text-muted">“{proposal.reason}”</p>}
       {proposal.status === 'failed' && proposal.error && (
-        <p className="mt-2 text-sm text-danger">
+        <Alert tone="danger" className="mt-2">
           Hata ({proposal.attempts}. deneme): {proposal.error}
-        </p>
+        </Alert>
       )}
 
       {decidable && proposal.status === 'pending' && !rejecting && (
         <div className="mt-3 flex flex-wrap gap-2">
-          <button className="btn" disabled={pending} onClick={onApprove}>
+          <Button size="sm" disabled={pending} onClick={onApprove}>
             Onayla ve uygula
-          </button>
-          <button className="btn btn-quiet" disabled={pending} onClick={() => setRejecting(true)}>
+          </Button>
+          <Button variant="secondary" size="sm" disabled={pending} onClick={() => setRejecting(true)}>
             Reddet
-          </button>
+          </Button>
         </div>
       )}
       {decidable && proposal.status === 'pending' && rejecting && (
@@ -74,8 +78,8 @@ function ProposalCard({ proposal, canDecide, pending, onApprove, onReject, onRet
             onReject(reason)
           }}
         >
-          <label className="block text-sm">
-            <span className="text-steel">Neden reddediyorsun?</span>
+          <label className="block">
+            <span className="text-[12px] font-medium text-text">Ret gerekçesi</span>
             <input
               className="field mt-1"
               value={reason}
@@ -85,19 +89,19 @@ function ProposalCard({ proposal, canDecide, pending, onApprove, onReject, onRet
             />
           </label>
           <div className="flex gap-2">
-            <button className="btn" disabled={pending || !reason.trim()}>
+            <Button type="submit" variant="danger-solid" size="sm" disabled={pending || !reason.trim()}>
               Reddet
-            </button>
-            <button type="button" className="btn btn-quiet" onClick={() => setRejecting(false)}>
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => setRejecting(false)}>
               Vazgeç
-            </button>
+            </Button>
           </div>
         </form>
       )}
       {decidable && proposal.status === 'failed' && (
-        <button className="btn btn-quiet mt-3" disabled={pending} onClick={onRetry}>
+        <Button variant="secondary" size="sm" className="mt-3" disabled={pending} onClick={onRetry}>
           Yeniden dene
-        </button>
+        </Button>
       )}
     </li>
   )
@@ -130,12 +134,16 @@ export default function Proposals({
   const failedRuns = runs.filter((r) => r.status === 'failed')
   const succeededRuns = runs.filter((r) => r.status === 'succeeded')
   if (proposals.length === 0 && failedRuns.length === 0 && succeededRuns.length === 0) return null
-  const departments = [...new Set([...runs.map((r) => r.department), ...proposals.map((p) => p.department)])]
+  const departments = [
+    ...new Set([...runs.map((r) => r.department), ...proposals.map((p) => p.department)]),
+  ]
 
   return (
-    <section className="rounded-md border border-ink/20 bg-panel">
-      <h2 className="wide font-extrabold border-b border-dashed border-rule px-5 py-3">Ajan önerileri</h2>
-      <div className="px-5 py-4 space-y-5">
+    <section className="rounded-md border border-border bg-surface">
+      <div className="border-b border-border px-4 py-3">
+        <h2 className="text-[14px] font-semibold text-text">Ajan önerileri</h2>
+      </div>
+      <div className="p-4 space-y-4">
         {departments.map((department) => {
           const own = proposals.filter((p) => p.department === department)
           const failed = failedRuns.find((r) => r.department === department)
@@ -144,18 +152,22 @@ export default function Proposals({
           const canDecide = user.role === 'admin' || user.departments.includes(department)
           return (
             <div key={department}>
-              <p className="text-sm text-steel">{departmentName(counts, department)}</p>
+              <p className="text-[12px] font-medium text-text-subtle">
+                {departmentName(counts, department)}
+              </p>
               {failed && (
-                <p className="mt-2 text-sm text-danger">
+                <Alert tone="danger" className="mt-2">
                   Ajan bu e-postayı işleyemedi ({failed.attempts}. deneme): {failed.error}
-                </p>
+                </Alert>
               )}
               {!failed && own.length === 0 && succeeded && (
-                <p className="mt-2 text-sm text-steel">{agentNoProposalText(note)}</p>
+                <p className="mt-1.5 text-[13px] text-text-muted">{agentNoProposalText(note)}</p>
               )}
-              {own.length > 0 && note && <p className="mt-1 text-xs text-steel">{note}</p>}
+              {own.length > 0 && note && (
+                <p className="mt-1 text-[12px] text-text-subtle">{note}</p>
+              )}
               {own.length > 0 && (
-                <ul className="mt-2 space-y-3">
+                <ul className="mt-2 space-y-2.5">
                   {own.map((p) => (
                     <ProposalCard
                       key={p.id}
@@ -172,10 +184,10 @@ export default function Proposals({
             </div>
           )
         })}
-        {error && <p className="text-sm text-danger">{error}</p>}
+        {error && <Alert tone="danger">{error}</Alert>}
         {proposals.length > 0 && (
-          <p className="text-xs text-steel">
-            Onaylanan öneri bir kez uygulanır. Reddedilen öneri hiçbir zaman uygulanmaz.
+          <p className="text-[12px] text-text-subtle">
+            Onaylanan öneri bir kez uygulanır; reddedilen öneri uygulanmaz.
           </p>
         )}
       </div>
