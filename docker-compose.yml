@@ -1,14 +1,87 @@
-# Yerel geliştirme için PostgreSQL (ADR-009).
+# Yerel geliştirme için yalnızca PostgreSQL: `docker compose up -d`
+# Tek komutla anahtarsız demo kurulumu:    `docker compose --profile app up --build`
+# Canlı mod + IMAP işleyici:                `FLOWPILOT_DEMO_MODE=false docker compose --profile app --profile worker up --build`
 services:
   db:
     image: postgres:17
     environment:
-      POSTGRES_USER: flowpilot
-      POSTGRES_PASSWORD: flowpilot
-      POSTGRES_DB: flowpilot
+      POSTGRES_USER: ${POSTGRES_USER:-flowpilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-flowpilot}
+      POSTGRES_DB: ${POSTGRES_DB:-flowpilot}
     ports:
-      - "5433:5432"
+      - "${FLOWPILOT_DB_PORT:-5433}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-flowpilot} -d ${POSTGRES_DB:-flowpilot}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${FLOWPILOT_WEB_PORT:-8000}:8000"
+    environment:
+      FLOWPILOT_ENV: ${FLOWPILOT_ENV:-development}
+      FLOWPILOT_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-flowpilot}:${POSTGRES_PASSWORD:-flowpilot}@db:5432/${POSTGRES_DB:-flowpilot}
+      FLOWPILOT_LLM_PROVIDER: ${FLOWPILOT_LLM_PROVIDER:-fake}
+      FLOWPILOT_DECISION_ENGINE: ${FLOWPILOT_DECISION_ENGINE:-llm}
+      FLOWPILOT_DEMO_MODE: ${FLOWPILOT_DEMO_MODE:-true}
+      FLOWPILOT_DEMO_PASSWORD: ${FLOWPILOT_DEMO_PASSWORD:-flowpilot-demo}
+      FLOWPILOT_PUBLIC_SITE: ${FLOWPILOT_PUBLIC_SITE:-true}
+      FLOWPILOT_REPO_URL: ${FLOWPILOT_REPO_URL:-https://github.com/UygarYildiz/FlowPilot}
+      FLOWPILOT_SECRET_KEY: ${FLOWPILOT_SECRET_KEY:-dev-secret-change-me}
+      FLOWPILOT_ENCRYPTION_KEY: ${FLOWPILOT_ENCRYPTION_KEY:-}
+      FLOWPILOT_DATA_CONTROLLER_NAME: ${FLOWPILOT_DATA_CONTROLLER_NAME:-}
+      FLOWPILOT_CONTACT_EMAIL: ${FLOWPILOT_CONTACT_EMAIL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      SUBQ_API_KEY: ${SUBQ_API_KEY:-}
+    volumes:
+      - attachments:/app/var/attachments
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  worker:
+    profiles: ["worker"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    command: ["flowpilot", "worker"]
+    environment:
+      FLOWPILOT_SKIP_MIGRATIONS: "true"
+      FLOWPILOT_ENV: ${FLOWPILOT_ENV:-development}
+      FLOWPILOT_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-flowpilot}:${POSTGRES_PASSWORD:-flowpilot}@db:5432/${POSTGRES_DB:-flowpilot}
+      FLOWPILOT_LLM_PROVIDER: ${FLOWPILOT_LLM_PROVIDER:-fake}
+      FLOWPILOT_DECISION_ENGINE: ${FLOWPILOT_DECISION_ENGINE:-llm}
+      FLOWPILOT_DEMO_MODE: ${FLOWPILOT_DEMO_MODE:-false}
+      FLOWPILOT_SECRET_KEY: ${FLOWPILOT_SECRET_KEY:-dev-secret-change-me}
+      FLOWPILOT_ENCRYPTION_KEY: ${FLOWPILOT_ENCRYPTION_KEY:-}
+      FLOWPILOT_IMAP_HOST: ${FLOWPILOT_IMAP_HOST:-}
+      FLOWPILOT_IMAP_PORT: ${FLOWPILOT_IMAP_PORT:-993}
+      FLOWPILOT_IMAP_USER: ${FLOWPILOT_IMAP_USER:-}
+      FLOWPILOT_IMAP_PASSWORD: ${FLOWPILOT_IMAP_PASSWORD:-}
+      FLOWPILOT_IMAP_FOLDER: ${FLOWPILOT_IMAP_FOLDER:-INBOX}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      SUBQ_API_KEY: ${SUBQ_API_KEY:-}
+    volumes:
+      - attachments:/app/var/attachments
+
 volumes:
   pgdata:
+  attachments:

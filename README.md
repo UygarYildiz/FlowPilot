@@ -1,50 +1,229 @@
 # FlowPilot
 
-Şirketlere gelen e-postaları yapay zekâyla sınıflandırıp ilgili departmana yönlendiren, departman ajanlarıyla işlem öneren ve kritik işlemlerde insan onayını koruyan bir AI operasyon platformu.
+**Human-in-the-loop AI operations platform for inbound business email: tiered classification, department agents, approval workflow, and append-only audit trail.**
 
-Proje geliştirme aşamasında. Nerede olduğumuzu sade bir dille görmek için: **[ILERLEME.md](ILERLEME.md)** · teknik durum: [docs/DURUM.md](docs/DURUM.md)
+> **Türkçe özet:** FlowPilot, şirketlerin ortak posta kutularına gelen e-postaları (ve PDF/XLSX/CSV eklerini) kademeli yapay zekâ motoruyla (SubQ → Gemini → insan) doğru departmana yönlendiren, departman ajanlarıyla teklif çıkarma / fiyat güncelleme / yanıt taslağı gibi öneriler hazırlayan ve bunları insan onayından sonra tek bir yürütücüyle uygulayan açık kaynaklı bir platformdur. Aşağıda tek komutla (API anahtarı gerektirmeden) Docker kurulumu, sentetik ölçüm sonuçları ve mimari özet yer alır; iç tasarım belgeleri Türkçe olarak [`docs/`](docs/) klasöründedir ([`ILERLEME.md`](ILERLEME.md), [`docs/MIMARI.md`](docs/MIMARI.md), [`docs/KARARLAR.md`](docs/KARARLAR.md)).
 
-## Belgeler
-| Belge | İçerik |
+---
+
+## Screenshots
+
+*All screenshots below are captured from the synthetic Atlas Endüstri demo dataset (`backend/seed/atlas/demo_snapshot.json`) running in Docker.*
+
+| Public Landing Page (`FLOWPILOT_PUBLIC_SITE=true`) | Operations Inbox |
 |---|---|
-| [ILERLEME.md](ILERLEME.md) | Neredeyiz? Teknik olmayan ilerleme özeti |
-| [docs/VIZYON.md](docs/VIZYON.md) | Ürün fikri ve uzun vadeli vizyon |
-| [docs/DURUM.md](docs/DURUM.md) | Nerede kaldık, sıradaki adım, açık sorular |
-| [docs/YOL_HARITASI.md](docs/YOL_HARITASI.md) | Sürümler ve departman sırası |
-| [docs/MIMARI.md](docs/MIMARI.md) | Bugünkü mimari ve bağımlılık kuralları |
-| [docs/KARARLAR.md](docs/KARARLAR.md) | Mimari karar kayıtları (ADR) |
-| [docs/gunluk/](docs/gunluk/) | Oturum oturum çalışma günlüğü |
-| [docs/departmanlar/](docs/departmanlar/) | Departman başına kapsam ve ajan tanımı |
-| [CHANGELOG.md](CHANGELOG.md) | Yayına alınan sürümler |
+| ![FlowPilot landing page](docs/images/landing.png) | ![FlowPilot inbox](docs/images/inbox.png) |
 
-## Geliştirme kurulumu
-Depoyu klonladıktan sonra belge kontrolü yapan git hook'unu etkinleştirin:
+| Email Detail & Agent Proposal Approval | Configurable Departments & Company Profile |
+|---|---|
+| ![Email detail with agent proposal](docs/images/email-proposal.png) | ![Departments settings](docs/images/departments.png) |
 
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A["IMAP / Seed<br/>Ingest + Extract<br/>(PDF, XLSX, CSV)"] --> B["Cascade Classifier<br/>SubQ → Gemini → Human"]
+    B -->|"confidence < threshold<br/>or unknown"| H["Manual Review<br/>(Human Triage)"]
+    B -->|"routed"| C["Department Agent<br/>(e.g. Procurement)"]
+    H -->|"re-routed"| C
+    C --> D["Proposal<br/>(Validated, Pending)"]
+    D --> E{"Human Decision<br/>(Approve / Reject)"}
+    E -->|"Approve"| F["Single Core Executor<br/>(FOR UPDATE + SAVEPOINT)"]
+    E -->|"Reject"| R["Rejected<br/>(Never Applied)"]
+    A -.-> G[("Audit Trail<br/>(Append-only by app)")]
+    B -.-> G
+    C -.-> G
+    F -.-> G
+    R -.-> G
 ```
+
+---
+
+## Measured Results (Synthetic Evaluation Sets)
+
+> **Note:** All metrics below were measured on synthetic evaluation datasets (no production customer emails). Full reports are committed under `backend/evals/results/`.
+
+### 1. Tiered Email Routing (`cascade`: SubQ `subq-snap-1.2` → Gemini `gemini-3.5-flash-lite` → Human)
+
+Measured on the 74-email synthetic test split ([report](backend/evals/results/routing-20261119-150223-cascade-subq-subq-snap-1.2-gemini-gemini-3.5-flash-lite.md)):
+
+| Metric | Result | Target / Note |
+|---|---|---|
+| Department accuracy | **97.3%** | ≥ 90% |
+| Auto-routed error rate | **1.5%** | ≤ 5% (1 email) |
+| Procurement intent accuracy | **100%** | ≥ 85% |
+| Overall intent accuracy | **97.3%** | Across all 4 departments |
+| Multi-department recall | **100%** | Emails matching >1 department |
+| Manual review rate | **10.8%** | Routed to human triage when uncertain |
+| Gemini call reduction | **~78% fewer** | SubQ resolved 58/74 (52 auto); Gemini called on 16/74 |
+
+### 2. Quote Document Extraction (`quote-extract-v1`, Gemini `gemini-3.5-flash-lite`)
+
+Measured on 30 synthetic quote documents including deliberate arithmetic/source traps ([report](backend/evals/results/extraction-20261119-215718-gemini-gemini-3.5-flash-lite.md)):
+
+| Metric | Result | Target / Note |
+|---|---|---|
+| Field accuracy | **98.7%** | ≥ 90% (762 fields) |
+| Unflagged wrong amounts | **0** | Target 0 |
+| Amount accuracy | **100%** | Verified against source text |
+| Quote / non-quote classification | **100%** | — |
+| False-positive warnings | 10 | All raised on intentional trap documents |
+
+---
+
+## Key Engineering Decisions
+
+All architectural choices are recorded as ADRs in [`docs/KARARLAR.md`](docs/KARARLAR.md). Highlights:
+
+- **Tiered Classification & Fault Tolerance (ADR-013, ADR-018):** A calibrated fast decision model (SubQ) handles clear cases; uncertain emails escalate to Gemini; if both remain below threshold (`0.75`), the email goes to human triage. Transient LLM outages are bounded by a 20 s retry budget, a 45 s circuit breaker, and up to 3 deferrals before falling back to human review so one failing call never blocks the queue.
+- **Exactly-Once Proposal Execution (ADR-014):** Department agents never mutate business tables directly. They emit schema-validated `Proposal` records (`pending`). After human approval, a single core executor acquires a `SELECT ... FOR UPDATE` row lock and runs `apply()` inside a database `SAVEPOINT` in the same transaction as the status transition. Rejected proposals are never applied.
+- **Source & Arithmetic Verification (ADR-015, ADR-019):** Extracted quote figures are checked against the raw document text and recalculated arithmetically without silent auto-correction; issues surface as structured warnings/errors on the approval card. Duplicate quotes are suppressed and revised quotes are flagged via normalized quote number and content fingerprint.
+- **IMAP IDLE & Malformed-Email Resilience (ADR-017, ADR-021, ADR-024):** The worker tracks per-mailbox UID cursors in PostgreSQL, uses IMAP IDLE with polling fallback, enforces a 30 s command timeout, and supports UTF-7 folder names. Corrupt or unparseable RFC822 messages are preserved with a `parse_problem` note and raw `.eml` attachment, and sent directly to human review without invoking an LLM.
+- **Encrypted Mailbox Credentials (ADR-024):** Mailboxes configured in the admin UI (`/ayarlar/posta-kutulari`) store IMAP app passwords encrypted at rest using Fernet with HKDF key derivation (`FLOWPILOT_ENCRYPTION_KEY`), while remaining backwards compatible with read-only `.env` mailbox settings.
+- **Plugin Architecture & Enforced Boundaries (ADR-004, ADR-010, ADR-025):** Departments, intents, and company profile are configurable in PostgreSQL and matched by key to code-level agent plugins. Five [`import-linter`](backend/pyproject.toml) contracts run in CI to enforce that `core` never imports `departments`, departments never import each other, and `llm` stays independent.
+
+---
+
+## Quick Start (Docker — No API Keys Required)
+
+Run the full stack (PostgreSQL + FastAPI backend + compiled React panel) with pre-loaded synthetic demo data in a single command:
+
+```bash
 git clone https://github.com/UygarYildiz/FlowPilot.git
 cd FlowPilot
-git config core.hooksPath .githooks
+docker compose --profile app up --build
 ```
 
-Gereken araçlar: [uv](https://docs.astral.sh/uv/), Node.js 24, Docker.
+On first boot, the container runs `alembic upgrade head` and loads the synthetic demo snapshot (`15` emails, `6` proposals, `5` attachments) using `FLOWPILOT_LLM_PROVIDER=fake` — no external API keys are needed.
 
+- Open **http://localhost:8000** to see the public landing page (`FLOWPILOT_PUBLIC_SITE=true`).
+- Click **Canlı demoyu deneyin** (or go to `/giris`) and sign in with a demo account (password: `flowpilot-demo`):
+  - Admin: `yonetici@atlas-endustri.example`
+  - Procurement: `satinalma@atlas-endustri.example`
+  - Finance: `finans@atlas-endustri.example`
+  - Sales: `satis@atlas-endustri.example`
+  - Logistics: `lojistik@atlas-endustri.example`
+
+To stop and remove containers and demo data:
+
+```bash
+docker compose --profile app down -v
 ```
-docker compose up -d                                  # PostgreSQL (localhost:5433)
-cd backend && uv sync
-uv run alembic upgrade head                           # şemayı kur
-uv run flowpilot ingest seed                          # kurgusal Atlas Endüstri e-postaları
-uv run flowpilot classify                             # bekleyenleri Decision Engine'den geçir*
-uv run flowpilot users demo                           # demo panel hesapları (şifre: flowpilot-demo)
-uv run flowpilot eval routing                         # yönlendirme ölçümü → backend/evals/results/*
+
+> **Live mode with IMAP worker:** The background worker intentionally refuses to start while `FLOWPILOT_DEMO_MODE=true` (ADR-022). To run both `web` and `worker` in non-demo mode:
+> ```bash
+> FLOWPILOT_DEMO_MODE=false docker compose --profile app --profile worker up --build
+> ```
+
+---
+
+## Local Development
+
+Prerequisites: [uv](https://docs.astral.sh/uv/), Node.js 24, Docker (for PostgreSQL).
+
+```bash
+# 1. Start PostgreSQL only (localhost:5433)
+docker compose up -d
+
+# 2. Backend setup
+cd backend
+cp .env.example .env
+uv sync
+uv run alembic upgrade head
+uv run flowpilot ingest seed
+uv run flowpilot classify
+uv run flowpilot users demo
 uv run uvicorn flowpilot.main:app --reload
-cd frontend && npm install && npm run dev             # panel: http://localhost:5173
+
+# 3. Frontend dev server (in another terminal, http://localhost:5173)
+cd frontend
+npm ci
+npm run dev
 ```
 
-\* Gerçek model için `backend/.env` içinde `FLOWPILOT_LLM_PROVIDER=gemini`, `FLOWPILOT_LLM_MODEL` ve `GEMINI_API_KEY` ayarlanır (bkz. `backend/.env.example`). Varsayılan `fake` modeldir; kayıtlı cevabı olmadığı için her e-postayı manuel incelemeye gönderir.
+### Verification Commands (same as CI)
 
-Kontroller (CI'da da aynıları çalışır):
+```bash
+# Backend
+cd backend
+uv run ruff check .
+uv run ruff format --check .
+uv run pyright
+uv run lint-imports
+uv run pytest -q
 
+# Frontend
+cd frontend
+npm run lint
+npm test
+npm run build
 ```
-cd backend && uv run ruff check . && uv run pyright && uv run lint-imports && uv run pytest
-cd frontend && npm run lint && npm run build && npm test
+
+---
+
+## Configuration
+
+All environment variables are documented in [`backend/.env.example`](backend/.env.example) (verified against `Settings` in CI). Key settings:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `FLOWPILOT_ENV` | `development` | Set to `production` behind HTTPS (`Secure` session cookies). |
+| `FLOWPILOT_DATABASE_URL` | `postgresql+psycopg://...5433/flowpilot` | PostgreSQL connection string. |
+| `FLOWPILOT_SECRET_KEY` | `dev-secret-change-me` | Signs session cookies. **Must be changed in production.** |
+| `FLOWPILOT_ENCRYPTION_KEY` | *(empty)* | Encrypts stored IMAP passwords (Fernet/HKDF). **Set a dedicated random key in production.** |
+| `FLOWPILOT_DECISION_ENGINE` | `llm` | Classifier engine: `llm`, `subq`, `clef`, or `cascade`. |
+| `FLOWPILOT_LLM_PROVIDER` | `fake` | Generative model provider: `fake` (tests/demo) or `gemini`. |
+| `GEMINI_API_KEY` / `SUBQ_API_KEY` | *(empty)* | Provider API keys for live classification and agents. |
+| `FLOWPILOT_PANEL_DIR` | *(empty)* | Directory of compiled frontend (`dist/`) served by FastAPI. |
+| `FLOWPILOT_DEMO_MODE` | `false` | Enables demo reset button/API; disables worker. Keep `false` in production. |
+| `FLOWPILOT_PUBLIC_SITE` | `false` | Serves the public landing page and pilot application form at `/`. |
+| `FLOWPILOT_REPO_URL` | *(empty)* | GitHub link shown on the landing page (hidden when empty). |
+| `FLOWPILOT_DATA_CONTROLLER_NAME` / `FLOWPILOT_CONTACT_EMAIL` | *(empty)* | Populates the `/kvkk` privacy notice template. |
+
+---
+
+## Deployment Notes
+
+- **Topology (e.g., Render or any container host):** Run two services from the same `Dockerfile` sharing PostgreSQL and persistent attachment storage:
+  1. **Web service:** `uvicorn flowpilot.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"` (restrict `--forwarded-allow-ips` to your reverse proxy's IP/CIDR when known). The `--proxy-headers` flag ensures rate limiting on `POST /api/pilot-applications` sees the real client IP via `request.client.host` without trusting spoofed `X-Forwarded-For` headers directly.
+  2. **Worker service** (live mode only, `FLOWPILOT_DEMO_MODE=false`): `flowpilot worker` (with `FLOWPILOT_SKIP_MIGRATIONS=true`).
+- **Required production secrets:** Always generate strong, unique values for `FLOWPILOT_SECRET_KEY` and `FLOWPILOT_ENCRYPTION_KEY`, and set `FLOWPILOT_ENV=production`.
+- **Data privacy & LLM tiers:** Do **not** send real customer or personal emails to free-tier LLM APIs that may use prompts for model training. Use a paid, zero-data-retention API tier or a self-hosted model for real mailboxes.
+- **KVKK / Privacy notice (`/kvkk`):** The built-in `/kvkk` page is a **template** and includes a reminder banner; it must be reviewed by legal counsel before collecting real pilot applications.
+
+---
+
+## Project Structure
+
+```text
+FlowPilot/
+├── Dockerfile                 # Multi-stage build (Node 24 panel + Python 3.12 runtime)
+├── docker-compose.yml         # db (default), web (--profile app), worker (--profile worker)
+├── docker-entrypoint.sh       # Auto-migrates and seeds demo snapshot on empty DB
+├── backend/
+│   ├── src/flowpilot/
+│   │   ├── api/               # FastAPI routers, auth, panel static serving, pilot form
+│   │   ├── core/              # Models, ingestion, decision engine, proposals, executor, audit
+│   │   ├── departments/       # Plugin packages (procurement agent, finance, sales_orders, logistics)
+│   │   ├── llm/               # Provider-agnostic LLM & decision model clients
+│   │   ├── evals/             # Routing, extraction, and latency evaluation harnesses
+│   │   ├── worker.py          # Multi-mailbox IMAP IDLE + polling worker
+│   │   └── demo.py            # Snapshot export/import and demo reset
+│   ├── migrations/            # Alembic schema migrations
+│   ├── seed/atlas/            # Synthetic company dataset and demo_snapshot.json
+│   └── tests/                 # Pytest suite (PostgreSQL + fake LLM)
+├── frontend/                  # React 19 + Vite + Tailwind CSS v4 + TanStack Query
+├── docs/                      # Architecture, ADRs, design guide, Turkish project docs
+├── LICENSE                    # MIT License
+├── SECURITY.md                # Private vulnerability reporting policy
+└── CHANGELOG.md               # Release notes
 ```
+
+---
+
+## Security & License
+
+- **Security:** See [`SECURITY.md`](SECURITY.md) for private vulnerability reporting.
+- **License:** Licensed under the [MIT License](LICENSE).

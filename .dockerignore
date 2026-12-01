@@ -1,0 +1,29 @@
+# Git and editor metadata
+.git/
+.githooks/
+.github/
+.claude/
+ekip/
+docs/
+
+# Secrets and local runtime data (NEVER include in image)
+.env
+.env.*
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/var/
+var/
+
+# Python caches and virtualenvs
+**/__pycache__/
+**/*.py[cod]
+backend/.venv/
+backend/.pytest_cache/
+backend/.ruff_cache/
+backend/evals/results/
+
+# Frontend build artifacts and dependencies
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo

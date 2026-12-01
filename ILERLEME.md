@@ -232,7 +232,13 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
    düzenli bir tablo, e-posta sayfasındaki eğik "mühür" yerine sade bir karar kartı var, dil her yerde resmî.
    **Şimdi:** herkese açık tanıtım sayfası ve "Pilot programına başvurun" formu yazıldı (ölçülmüş sonuçlar tablosu, KVKK
    aydınlatma metni şablonu, başvurular panelde "Pilot başvuruları"nda). Denetimde üç küçük sorun buldum (form sınırı atlatılabiliyordu,
-   bir adresin başvurup başvurmadığı anlaşılabiliyordu, bir ifade abartılıydı); Neon düzeltti. Sırada GitHub hazırlığı.
+   bir adresin başvurup başvurmadığı anlaşılabiliyordu, bir ifade abartılıydı); Neon düzeltti.
+   **GitHub hazırlığı bitti:** MIT lisansı, İngilizce README (başında Türkçe özet, mimari şema, ölçüm tablosu, ekran
+   görüntüleri) ve tek komutla kurulum: `docker compose --profile app up --build` yazan herkes, hiçbir API anahtarı olmadan
+   demo verili çalışan bir FlowPilot'a ulaşıyor. Depodaki geçmişi taradım: şifre, anahtar ya da kişisel Gmail adresin yok.
+   **Senin kararınla sıradaki büyük iş:** "Onayla ve uygula" gerçekten iş görecek: öneriler onaydan önce düzenlenebilecek,
+   onaylanan yanıt tedarikçiye gerçekten e-posta olarak gidecek (güvenlik için test kipi: önce senin adresine; demoda kapalı),
+   onaylanan teklif/taslak/talepler yeni "Satın Alma" ekranlarında görünecek, isteyen dış sistemlere bildirim gidecek.
    **Senin kararın:** ajanın yanıt yazarken şirket politikalarına (yüklenen belgelere) bakıp kaynak göstermesi (RAG) —
    kapanıştan önce mi yapalım, sonraya mı bırakalım?
 1. **Yapıldı:** ayar dosyasındaki kutun panele taşındı; artık "Posta kutuları"nda yanındaki Etkin/Kapalı anahtarıyla

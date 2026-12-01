@@ -107,10 +107,19 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
    `pilot_application` tablosu göç `a3b4c5d6e7f8` dev DB'ye uygulandı, IP saklanmaz, bal küpü, oran sınırı, yönetici listesi + silme).
    Neon yazdı; denetim: 220 + 28 test temiz; 🔧 `X-Forwarded-For`'a koşulsuz güven (oran sınırı atlatılıyor), tekrar başvuruda
    e-posta varlığı sızıyor, tanıtımda "değiştirilemez denetim kaydı" abartısı → Neon düzeltti, doğrulandı, commit.
-8. Sonra: README/GIF (kullanıcı: sonra), CHANGELOG `v1.0.0`, yayın (Render: web + worker).
-9. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
+8. **Yapıldı: GitHub'a hazırlık** — MIT `LICENSE`, `Dockerfile` + `docker-entrypoint.sh` (göç + boş DB'de demo anlık görüntüsü,
+   anahtarsız `fake` model), compose `app`/`worker` profilleri (geliştirme `docker compose up -d` yalnızca DB), `.env.example` eksiksiz
+   (testle), İngilizce README + Türkçe özet + Mermaid + ölçüm tablosu, `docs/images/` (yalnızca kurgusal demo), `SECURITY.md`, CI'da
+   Docker derlemesi. 222 test. Not: demoda JSON içindeki tarihler kaymadığı için bir iç talep "istenen tarih geçmiş" uyarısı gösteriyor.
+   14+ commit gönderilmedi (kullanıcı onayı).
+9. Sonra: README/GIF (kullanıcı: sonra), CHANGELOG `v1.0.0`, yayın (Render: web + worker).
+10. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
 
 ## Açık sorular
+- **Kullanıcı kararı (2026-12-01): onay gerçekten işlevsel olmalı, "ürün" ortaya koyuyoruz.** Plan (ADR-027 yazılacak): (A) öneriler
+  onaydan önce düzenlenebilir (şema doğrulaması, denetimde ajan/insan farkı); (B) yanıt taslağı onaylanınca SMTP ile gerçekten gönderilir
+  (giden kutusu tablosu + işleyici gönderir, tekrar yok; kip kapalı/test/canlı, test kipinde belirlenen adrese, demoda kapalı; aynı
+  yazışma başlıkları); (C) Satın Alma kayıtları ekranları; (D) imzalı "öneri uygulandı" webhook'u. GitHub hazırlığından sonra, README en son.
 - **Politika belgeleriyle RAG (kullanıcı sorusu 2026-12-01, karar bekleniyor):** yönetici departman başına politika belgesi
   yükler → pgvector (mevcut PostgreSQL) → ajanın salt-okunur "politikalarda ara" aracı → taslakta kaynak gösterme + sayı
   kontrolü politika metnini de kapsar → 20–30 soruluk ölçüm (doğru bölüm ilk 3'te, iddia kaynakla destekli). Öneri: Tur B'den
