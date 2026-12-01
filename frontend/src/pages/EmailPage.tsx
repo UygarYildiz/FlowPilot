@@ -6,20 +6,30 @@ import CorrectionForm from '../components/CorrectionForm'
 import Proposals from '../components/Proposals'
 import RoutingSlip from '../components/RoutingSlip'
 import { Alert, Badge, Button } from '../components/ui'
-import { api, type AuditEvent, type EmailDetail, type EmailStatus, type RouteInput } from '../lib/api'
+import {
+  api,
+  ApiError,
+  type AuditEvent,
+  type EmailDetail,
+  type EmailStatus,
+  type RouteInput,
+} from '../lib/api'
 import { fileSize, fullTime } from '../lib/format'
 import { keys, useCounts, useMe } from '../lib/hooks'
 import {
   describeAction,
   describeActor,
+  fieldLabel,
   PARSE_PROBLEM_BODY,
   PARSE_PROBLEM_TITLE,
   PARSE_WARNINGS_LABEL,
+  PROPOSAL_EDIT_TEXT,
   statusLabel,
 } from '../lib/text'
 
 type ProposalAction =
-  | { kind: 'approve' | 'retry'; id: string }
+  | { kind: 'approve'; id: string; expectedVersion?: number }
+  | { kind: 'retry'; id: string }
   | { kind: 'reject'; id: string; reason: string }
 
 const PARSE_LABEL = {
@@ -94,6 +104,17 @@ function History({ events }: { events: AuditEvent[] }) {
             {typeof event.data.note === 'string' && event.data.note && (
               <p className="text-[13px] text-text-muted mt-0.5">“{event.data.note}”</p>
             )}
+            {event.action === 'proposal.edited' &&
+              Array.isArray(event.data.changed_fields) &&
+              event.data.changed_fields.length > 0 && (
+                <p className="text-[12px] text-text-muted mt-0.5">
+                  {PROPOSAL_EDIT_TEXT.changedFieldsPrefix}:{' '}
+                  {event.data.changed_fields
+                    .filter((f): f is string => typeof f === 'string')
+                    .map((f) => fieldLabel(f))
+                    .join(', ')}
+                </p>
+              )}
             {event.action === 'email.received' &&
               Array.isArray(event.data.parse_warnings) &&
               event.data.parse_warnings.length > 0 && (
@@ -137,11 +158,39 @@ export default function EmailPage() {
   const decide = useMutation({
     mutationFn: (action: ProposalAction) => {
       if (action.kind === 'reject') return api.reject(action.id, action.reason)
-      return action.kind === 'approve' ? api.approve(action.id) : api.retry(action.id)
+      if (action.kind === 'approve') return api.approve(action.id, action.expectedVersion)
+      return api.retry(action.id)
     },
     onSuccess: (detail) => {
       refresh(detail)
       queryClient.invalidateQueries({ queryKey: keys.audit })
+    },
+    onError: (err) => {
+      if (err instanceof ApiError && err.status === 409) {
+        queryClient.invalidateQueries({ queryKey: keys.email(id) })
+        queryClient.invalidateQueries({ queryKey: keys.counts })
+      }
+    },
+  })
+  const editProposal = useMutation({
+    mutationFn: ({
+      proposalId,
+      payload,
+      expectedVersion,
+    }: {
+      proposalId: string
+      payload: Record<string, unknown>
+      expectedVersion?: number
+    }) => api.editProposal(proposalId, payload, expectedVersion),
+    onSuccess: (detail) => {
+      refresh(detail)
+      queryClient.invalidateQueries({ queryKey: keys.audit })
+    },
+    onError: (err) => {
+      if (err instanceof ApiError && err.status === 409) {
+        queryClient.invalidateQueries({ queryKey: keys.email(id) })
+        queryClient.invalidateQueries({ queryKey: keys.counts })
+      }
     },
   })
   const dismiss = useMutation({
@@ -259,8 +308,14 @@ export default function EmailPage() {
             counts={counts.data}
             user={user}
             pending={decide.isPending}
+            editPending={editProposal.isPending}
             error={decide.isError ? decide.error.message : null}
-            onApprove={(proposalId) => decide.mutate({ kind: 'approve', id: proposalId })}
+            onEdit={async (proposalId, payload, expectedVersion) => {
+              await editProposal.mutateAsync({ proposalId, payload, expectedVersion })
+            }}
+            onApprove={(proposalId, expectedVersion) =>
+              decide.mutate({ kind: 'approve', id: proposalId, expectedVersion })
+            }
             onReject={(proposalId, reason) =>
               decide.mutate({ kind: 'reject', id: proposalId, reason })
             }

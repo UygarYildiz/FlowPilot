@@ -111,6 +111,8 @@ class ApplyContext:
 
 
 ApplyFn = Callable[[ApplyContext, Any], dict[str, Any] | None]
+SummarizeFn = Callable[[Any], str]
+OnEditFn = Callable[[Any, Any], Any]
 
 
 @dataclass(frozen=True)
@@ -121,6 +123,8 @@ class ProposalType:
     apply: ApplyFn
     requires_approval: bool = True
     description: str = ""
+    summarize: SummarizeFn | None = None
+    on_edit: OnEditFn | None = None
 
 
 _LEGAL_SUFFIX_RE = re.compile(

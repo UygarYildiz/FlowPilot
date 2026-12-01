@@ -138,6 +138,18 @@ export interface AuditEvent {
 
 export type ProposalStatus = 'pending' | 'approved' | 'rejected' | 'executed' | 'failed'
 
+const EDITABLE_PROPOSAL_TYPES = new Set([
+  'reply_draft',
+  'create_purchase_request',
+  'record_quote',
+  'update_supplier_prices',
+  'purchase_draft',
+])
+
+export function canEditProposal(type: string): boolean {
+  return EDITABLE_PROPOSAL_TYPES.has(type)
+}
+
 export interface Proposal {
   id: string
   department: string
@@ -145,6 +157,10 @@ export interface Proposal {
   type_label: string
   summary: string
   payload: Record<string, unknown>
+  original_payload?: Record<string, unknown> | null
+  version?: number
+  edited_by?: string | null
+  edited_at?: string | null
   status: ProposalStatus
   requires_approval: boolean
   created_at: string
@@ -412,7 +428,16 @@ export const api = {
   dismiss: (id: string, reason: string) => post<EmailDetail>(`/api/emails/${id}/dismiss`, { reason }),
   routeDone: (routeId: string, reason = '') =>
     post<EmailDetail>(`/api/routes/${routeId}/done`, { reason }),
-  approve: (proposalId: string) => post<EmailDetail>(`/api/proposals/${proposalId}/approve`, {}),
+  editProposal: (proposalId: string, payload: Record<string, unknown>, expectedVersion?: number) =>
+    patch<EmailDetail>(`/api/proposals/${proposalId}`, {
+      payload,
+      ...(expectedVersion !== undefined ? { expected_version: expectedVersion } : {}),
+    }),
+  approve: (proposalId: string, expectedVersion?: number) =>
+    post<EmailDetail>(
+      `/api/proposals/${proposalId}/approve`,
+      expectedVersion !== undefined ? { expected_version: expectedVersion } : {},
+    ),
   reject: (proposalId: string, reason: string) =>
     post<EmailDetail>(`/api/proposals/${proposalId}/reject`, { reason }),
   retry: (proposalId: string) => post<EmailDetail>(`/api/proposals/${proposalId}/retry`, {}),

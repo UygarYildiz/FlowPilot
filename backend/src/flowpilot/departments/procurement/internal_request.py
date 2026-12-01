@@ -134,3 +134,57 @@ def summary(data: PurchaseRequestData) -> str:
     who = data.department or data.requester or "iç birim"
     when = f", en geç {data.needed_by:%d.%m.%Y}" if data.needed_by else ""
     return f"Satın alma talebi oluştur: {len(data.items)} kalem ({who}{when})"
+
+
+def revalidate_request(
+    _old: PurchaseRequestData, data: PurchaseRequestData, *, today: date | None = None
+) -> PurchaseRequestData:
+    """Düzenlenen iç talepte eski AI kaynak uyarılarını temizler,
+    deterministik kontrolleri yeniler."""
+    today = today or date.today()
+    issues: list[Issue] = []
+    items: list[RequestItem] = []
+    for index, raw in enumerate(data.items):
+        prefix = f"items[{index}]"
+        qty = to_decimal(raw.quantity)
+        code = (raw.product_code or "").strip() or None
+        if qty is None:
+            issues.append(Issue(field=f"{prefix}.quantity", level="error", message="Miktar yok."))
+        elif qty <= 0:
+            issues.append(
+                Issue(
+                    field=f"{prefix}.quantity",
+                    level="error",
+                    message="Miktar sıfırdan büyük değil.",
+                )
+            )
+        if code is None:
+            issues.append(
+                Issue(field=f"{prefix}.product_code", level="warning", message="Ürün kodu yok.")
+            )
+        elif code not in PRODUCTS:
+            issues.append(
+                Issue(field=f"{prefix}.product_code", level="warning", message="Kod katalogda yok.")
+            )
+        items.append(
+            RequestItem(
+                product_code=code,
+                description=raw.description.strip() or PRODUCTS.get(code or "", ""),
+                quantity=raw.quantity,
+                unit=(raw.unit or "").strip() or None,
+            )
+        )
+    if data.needed_by is not None and data.needed_by < today:
+        issues.append(Issue(field="needed_by", level="warning", message="İstenen tarih geçmiş."))
+    if not items:
+        issues.append(Issue(field="items", level="error", message="Talep kalemi bulunamadı."))
+    return data.model_copy(
+        update={
+            "requester": (data.requester or "").strip() or None,
+            "department": (data.department or "").strip() or None,
+            "cost_center": (data.cost_center or "").strip() or None,
+            "reason": data.reason.strip(),
+            "items": items,
+            "issues": issues,
+        }
+    )

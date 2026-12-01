@@ -1,7 +1,21 @@
 import { useState } from 'react'
-import type { AgentRun, Counts, Proposal, User } from '../lib/api'
+import {
+  ApiError,
+  canEditProposal,
+  type AgentRun,
+  type Counts,
+  type Proposal,
+  type User,
+} from '../lib/api'
 import { fullTime } from '../lib/format'
-import { agentNoProposalText, departmentName, describeActor, proposalStatusLabel } from '../lib/text'
+import {
+  agentNoProposalText,
+  departmentName,
+  describeActor,
+  PROPOSAL_EDIT_TEXT,
+  proposalStatusLabel,
+} from '../lib/text'
+import ProposalEditor from './ProposalEditor'
 import ProposalPayload from './ProposalPayload'
 import { Alert, Badge, Button } from './ui'
 
@@ -17,15 +31,48 @@ interface CardProps {
   proposal: Proposal
   canDecide: boolean
   pending: boolean
+  editPending: boolean
+  onEdit: (payload: Record<string, unknown>) => Promise<void>
   onApprove: () => void
   onReject: (reason: string) => void
   onRetry: () => void
 }
 
-function ProposalCard({ proposal, canDecide, pending, onApprove, onReject, onRetry }: CardProps) {
+function ProposalCard({
+  proposal,
+  canDecide,
+  pending,
+  editPending,
+  onEdit,
+  onApprove,
+  onReject,
+  onRetry,
+}: CardProps) {
   const [rejecting, setRejecting] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [editError, setEditError] = useState<string | null>(null)
+  const [conflictNotice, setConflictNotice] = useState<string | null>(null)
+  const [showOriginal, setShowOriginal] = useState(false)
   const [reason, setReason] = useState('')
   const decidable = canDecide && proposal.current
+  const editable = decidable && proposal.status === 'pending' && canEditProposal(proposal.type)
+  const isEdited = Boolean(proposal.edited_at || proposal.original_payload)
+
+  const handleSave = async (nextPayload: Record<string, unknown>) => {
+    setEditError(null)
+    setConflictNotice(null)
+    try {
+      await onEdit(nextPayload)
+      setEditing(false)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        setEditing(false)
+        setConflictNotice(err.message)
+      } else {
+        setEditError(err instanceof Error ? err.message : 'Kaydedilemedi.')
+      }
+    }
+  }
 
   return (
     <li className="rounded-md border border-border bg-surface p-3.5">
@@ -36,15 +83,64 @@ function ProposalCard({ proposal, canDecide, pending, onApprove, onReject, onRet
             {proposal.summary || proposal.type_label}
           </p>
         </div>
-        <Badge tone={STATUS_TONE[proposal.status]}>{proposalStatusLabel[proposal.status]}</Badge>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {isEdited && <Badge tone="accent">{PROPOSAL_EDIT_TEXT.editedBadge}</Badge>}
+          <Badge tone={STATUS_TONE[proposal.status]}>{proposalStatusLabel[proposal.status]}</Badge>
+        </div>
       </div>
       {!proposal.current && (
         <p className="mt-2 text-[12px] text-text-subtle">
           Yönlendirme düzeltildiği için bu öneri artık geçerli değil.
         </p>
       )}
+      {conflictNotice && (
+        <Alert tone="danger" className="mt-2.5">
+          {conflictNotice}
+        </Alert>
+      )}
 
-      <ProposalPayload data={proposal.payload} />
+      {editing ? (
+        <ProposalEditor
+          type={proposal.type}
+          payload={proposal.payload}
+          pending={editPending}
+          error={editError}
+          onSave={handleSave}
+          onCancel={() => {
+            setEditing(false)
+            setEditError(null)
+          }}
+        />
+      ) : (
+        <ProposalPayload data={proposal.payload} />
+      )}
+
+      {!editing && proposal.edited_by && (
+        <p className="mt-2.5 text-[12px] text-text-subtle">
+          {PROPOSAL_EDIT_TEXT.editedByPrefix}: {describeActor(proposal.edited_by)}
+          {proposal.edited_at && `, ${fullTime(proposal.edited_at)}`}
+        </p>
+      )}
+
+      {!editing && proposal.original_payload && (
+        <div className="mt-2">
+          <button
+            type="button"
+            className="text-[12px] font-medium text-accent hover:underline cursor-pointer"
+            onClick={() => setShowOriginal((v) => !v)}
+          >
+            {showOriginal ? PROPOSAL_EDIT_TEXT.hideOriginal : PROPOSAL_EDIT_TEXT.showOriginal}
+          </button>
+          {showOriginal && (
+            <div className="mt-2 rounded border border-border bg-surface-subtle/50 p-3">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-text-subtle">
+                Ajanın ilk hâli
+              </p>
+              <ProposalPayload data={proposal.original_payload} />
+            </div>
+          )}
+        </div>
+      )}
 
       {proposal.decided_by && proposal.status !== 'pending' && (
         <p className="mt-3 text-[12px] text-text-subtle">
@@ -60,12 +156,31 @@ function ProposalCard({ proposal, canDecide, pending, onApprove, onReject, onRet
         </Alert>
       )}
 
-      {decidable && proposal.status === 'pending' && !rejecting && (
+      {decidable && proposal.status === 'pending' && !rejecting && !editing && (
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" disabled={pending} onClick={onApprove}>
+          <Button size="sm" disabled={pending || editPending} onClick={onApprove}>
             Onayla ve uygula
           </Button>
-          <Button variant="secondary" size="sm" disabled={pending} onClick={() => setRejecting(true)}>
+          {editable && (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={pending || editPending}
+              onClick={() => {
+                setEditError(null)
+                setConflictNotice(null)
+                setEditing(true)
+              }}
+            >
+              {PROPOSAL_EDIT_TEXT.editButton}
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={pending || editPending}
+            onClick={() => setRejecting(true)}
+          >
             Reddet
           </Button>
         </div>
@@ -113,8 +228,10 @@ interface Props {
   counts: Counts | undefined
   user: User
   pending: boolean
+  editPending?: boolean
   error: string | null
-  onApprove: (id: string) => void
+  onEdit?: (id: string, payload: Record<string, unknown>, expectedVersion?: number) => Promise<void>
+  onApprove: (id: string, expectedVersion?: number) => void
   onReject: (id: string, reason: string) => void
   onRetry: (id: string) => void
 }
@@ -126,7 +243,9 @@ export default function Proposals({
   counts,
   user,
   pending,
+  editPending = false,
   error,
+  onEdit,
   onApprove,
   onReject,
   onRetry,
@@ -174,7 +293,11 @@ export default function Proposals({
                       proposal={p}
                       canDecide={canDecide}
                       pending={pending}
-                      onApprove={() => onApprove(p.id)}
+                      editPending={editPending}
+                      onEdit={(payload) =>
+                        onEdit ? onEdit(p.id, payload, p.version) : Promise.resolve()
+                      }
+                      onApprove={() => onApprove(p.id, p.version)}
                       onReject={(reason) => onReject(p.id, reason)}
                       onRetry={() => onRetry(p.id)}
                     />

@@ -35,6 +35,8 @@ from flowpilot.api.schemas import (
     EventOut,
     IntentOut,
     LoginIn,
+    ProposalApproveIn,
+    ProposalEditIn,
     ProposalOut,
     ReasonIn,
     RouteOut,
@@ -54,7 +56,16 @@ from flowpilot.core.models import (
     User,
     UserRole,
 )
-from flowpilot.core.proposals import ProposalError, approve, is_current, reject, retry
+from flowpilot.core.proposals import (
+    ProposalConflictError,
+    ProposalError,
+    ProposalValidationError,
+    approve,
+    edit,
+    is_current,
+    reject,
+    retry,
+)
 from flowpilot.core.registry import DepartmentRegistry
 from flowpilot.core.users import authenticate
 from flowpilot.core.workflow import (
@@ -320,6 +331,10 @@ def _proposal_out(db: Db, proposal: Proposal, registry: DepartmentRegistry) -> P
         type_label=ptype.label if ptype else proposal.type,
         summary=proposal.summary,
         payload=proposal.payload,
+        original_payload=proposal.original_payload,
+        version=proposal.version,
+        edited_by=proposal.edited_by,
+        edited_at=proposal.edited_at,
         status=proposal.status,
         requires_approval=proposal.requires_approval,
         created_at=proposal.created_at,
@@ -486,13 +501,48 @@ def _after(db: Db, email_id: UUID, user: User, registry: DepartmentRegistry) -> 
     return email_detail(email_id, user, db, registry)
 
 
-@router.post("/proposals/{proposal_id}/approve")
-def approve_proposal(
-    proposal_id: UUID, user: CurrentUser, db: Db, registry: Registry
+@router.patch("/proposals/{proposal_id}")
+def edit_proposal(
+    proposal_id: UUID, body: ProposalEditIn, user: CurrentUser, db: Db, registry: Registry
 ) -> EmailDetail:
     proposal = _get_proposal(db, proposal_id, user)
     try:
-        approve(db, proposal, user=user, registry=registry)
+        edit(
+            db,
+            proposal,
+            payload=body.payload,
+            user=user,
+            registry=registry,
+            expected_version=body.expected_version,
+        )
+    except ProposalConflictError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except ProposalValidationError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, exc.errors) from exc
+    except ProposalError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return _after(db, proposal.email_id, user, registry)
+
+
+@router.post("/proposals/{proposal_id}/approve")
+def approve_proposal(
+    proposal_id: UUID,
+    user: CurrentUser,
+    db: Db,
+    registry: Registry,
+    body: ProposalApproveIn | None = None,
+) -> EmailDetail:
+    proposal = _get_proposal(db, proposal_id, user)
+    try:
+        approve(
+            db,
+            proposal,
+            user=user,
+            registry=registry,
+            expected_version=body.expected_version if body else None,
+        )
+    except ProposalConflictError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     except ProposalError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     return _after(db, proposal.email_id, user, registry)

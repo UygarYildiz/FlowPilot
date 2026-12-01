@@ -13,63 +13,20 @@ from collections.abc import Callable
 from decimal import Decimal
 
 from flowpilot.core.registry import AgentContext, ProposalDraft
-from flowpilot.departments.procurement import internal_request, pricing, replies
+from flowpilot.departments.procurement import comparison, internal_request, pricing, replies
 from flowpilot.departments.procurement.comparison import compare
 from flowpilot.departments.procurement.extraction import extract_quote
 from flowpilot.departments.procurement.validation import (
     Issue,
     QuoteData,
     fingerprint,
+    money,
     norm_quote_no,
     norm_supplier,
+    quote_summary,
     validate,
 )
 from flowpilot.llm import LLMClient
-
-PRIORITY_LABEL = {"low": "düşük", "normal": "normal", "high": "yüksek", "urgent": "acil"}
-
-
-def money(value: Decimal | None, currency: str | None) -> str:
-    if value is None:
-        return "tutar yok"
-    text = f"{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-    return f"{text} {currency or ''}".strip()
-
-
-def _quote_total(quote: QuoteData) -> Decimal | None:
-    if quote.total is not None:
-        return quote.total
-    if quote.subtotal is not None:
-        return quote.subtotal
-    if quote.lines and all(
-        line.line_total is not None or (line.quantity is not None and line.unit_price is not None)
-        for line in quote.lines
-    ):
-        return sum(
-            (
-                line.line_total
-                if line.line_total is not None
-                else (line.quantity or Decimal(0)) * (line.unit_price or Decimal(0))
-                for line in quote.lines
-            ),
-            Decimal(0),
-        )
-    return None
-
-
-def quote_summary(quote: QuoteData) -> str:
-    errors = sum(1 for i in quote.issues if i.level == "error")
-    warnings = sum(1 for i in quote.issues if i.level == "warning")
-    flags = []
-    if errors:
-        flags.append(f"{errors} şüpheli alan")
-    if warnings:
-        flags.append(f"{warnings} uyarı")
-    tail = f" — {', '.join(flags)}" if flags else ""
-    return (
-        f"{quote.supplier} teklifini kaydet: {len(quote.lines)} kalem, "
-        f"{money(_quote_total(quote), quote.currency)}{tail}"
-    )
 
 
 def _quote_key(quote: QuoteData) -> tuple[str, str]:
@@ -157,13 +114,11 @@ class ProcurementAgent:
             records=records,
             references=references,
         )
-        label = replies.KIND_LABEL.get(kind, kind)
-        found = "kayıt bulundu" if records else "kayıt bulunamadı"
         return [
             ProposalDraft(
                 "reply_draft",
                 data.model_dump(mode="json"),
-                f"Yanıt taslağı ({label}, öncelik: {PRIORITY_LABEL[data.priority]}; {found})",
+                replies.summary(data),
             )
         ]
 
@@ -244,13 +199,11 @@ class ProcurementAgent:
             others = [q for q in recorded if _quote_key(q) not in known]
             draft = compare(request_no, current + others)
             if draft is not None:
-                suppliers = sorted({line.chosen.supplier for line in draft.lines})
                 drafts.append(
                     ProposalDraft(
                         "purchase_draft",
                         draft.model_dump(mode="json"),
-                        f"{request_no} için satın alma taslağı: {len(draft.lines)} kalem, "
-                        f"{money(draft.total, 'TRY')} ({', '.join(suppliers)})",
+                        comparison.summary(draft),
                     )
                 )
         return drafts

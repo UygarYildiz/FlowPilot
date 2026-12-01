@@ -11,6 +11,7 @@ from typing import Any
 from sqlalchemy import select
 
 from flowpilot.core.registry import ApplyContext, ProposalType
+from flowpilot.departments.procurement import comparison, internal_request, pricing, replies
 from flowpilot.departments.procurement.comparison import PurchaseDraftData
 from flowpilot.departments.procurement.internal_request import PurchaseRequestData
 from flowpilot.departments.procurement.models import (
@@ -24,7 +25,11 @@ from flowpilot.departments.procurement.models import (
 )
 from flowpilot.departments.procurement.pricing import PriceUpdateData
 from flowpilot.departments.procurement.replies import ReplyDraftData
-from flowpilot.departments.procurement.validation import QuoteData
+from flowpilot.departments.procurement.validation import (
+    QuoteData,
+    quote_summary,
+    revalidate_quote,
+)
 
 FIRST_REQUEST_NO = 101
 
@@ -159,6 +164,8 @@ PROPOSAL_TYPES = (
         QuoteData,
         apply_record_quote,
         description="Tedarikçi teklifini satırlarıyla kaydeder; işaretli alanlar da kaydedilir.",
+        summarize=quote_summary,
+        on_edit=revalidate_quote,
     ),
     ProposalType(
         "purchase_draft",
@@ -166,6 +173,8 @@ PROPOSAL_TYPES = (
         PurchaseDraftData,
         apply_purchase_draft,
         description="Ürün başına seçilen tedarikçiyle taslak oluşturur. Dış sisteme gönderilmez.",
+        summarize=comparison.summary,
+        on_edit=comparison.revalidate_draft,
     ),
     ProposalType(
         "update_supplier_prices",
@@ -173,6 +182,8 @@ PROPOSAL_TYPES = (
         PriceUpdateData,
         apply_supplier_prices,
         description="Fiyat listesindeki yeni fiyatları kaydeder.",
+        summarize=pricing.summary,
+        on_edit=pricing.revalidate_update,
     ),
     ProposalType(
         "reply_draft",
@@ -180,6 +191,8 @@ PROPOSAL_TYPES = (
         ReplyDraftData,
         apply_reply_draft,
         description="Yanıt taslağını kaydeder. E-posta gönderilmez.",
+        summarize=replies.summary,
+        on_edit=replies.revalidate_reply,
     ),
     ProposalType(
         "create_purchase_request",
@@ -187,5 +200,7 @@ PROPOSAL_TYPES = (
         PurchaseRequestData,
         apply_purchase_request,
         description="İç talebi kaydeder ve talep numarası verir.",
+        summarize=internal_request.summary,
+        on_edit=internal_request.revalidate_request,
     ),
 )

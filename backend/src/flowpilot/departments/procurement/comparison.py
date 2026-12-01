@@ -143,3 +143,27 @@ def compare(
         reasoning=" ".join(reasons),
         fx_note=f"Sabit demo kuru: {rates}. Gerçek kur değildir.",
     )
+
+
+def summary(data: PurchaseDraftData) -> str:
+    suppliers = sorted({line.chosen.supplier for line in data.lines})
+    return (
+        f"{data.request_no} için satın alma taslağı: {len(data.lines)} kalem, "
+        f"{tr_number(data.total)} {data.currency} ({', '.join(suppliers)})"
+    )
+
+
+def revalidate_draft(_old: PurchaseDraftData, data: PurchaseDraftData) -> PurchaseDraftData:
+    """Seçilen tedarikçi değiştiğinde satır tutarlarını ve genel toplamı yeniden hesaplar."""
+    lines = [
+        line.model_copy(
+            update={
+                "line_total_try": (line.quantity * line.chosen.unit_price_try).quantize(
+                    CENT, ROUND_HALF_UP
+                )
+            }
+        )
+        for line in data.lines
+    ]
+    total = sum((line.line_total_try for line in lines), Decimal(0)).quantize(CENT, ROUND_HALF_UP)
+    return data.model_copy(update={"lines": lines, "total": total})

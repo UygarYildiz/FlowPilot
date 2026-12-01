@@ -11,6 +11,7 @@ Kurallar:
   reddedilen ve bekleyen hiç uygulanmaz (başarı kriteri 7).
 """
 
+import copy
 import hashlib
 import json
 from collections.abc import Iterable
@@ -50,6 +51,18 @@ SYSTEM_ACTOR = "system"
 
 class ProposalError(ValueError):
     """Kullanıcıya gösterilebilecek öneri iş kuralı hatası."""
+
+
+class ProposalConflictError(ProposalError):
+    """Öneri durumu bu işleme izin vermiyor (409 Conflict)."""
+
+
+class ProposalValidationError(ProposalError):
+    """Öneri verisi tipin şemasına uymuyor (422, alan hatalarıyla)."""
+
+    def __init__(self, errors: list[dict[str, Any]]) -> None:
+        self.errors = errors
+        super().__init__(f"Öneri verisi geçersiz ({len(errors)} hata).")
 
 
 def _now() -> datetime:
@@ -306,13 +319,105 @@ def is_current(session: Session, proposal: Proposal) -> bool:
     )
 
 
+def _payload_diff(before: dict[str, Any], after: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    changes: dict[str, dict[str, Any]] = {}
+    for key in sorted(set(before) | set(after)):
+        if before.get(key) != after.get(key):
+            changes[key] = {"before": before.get(key), "after": after.get(key)}
+    return changes
+
+
+def edit(
+    session: Session,
+    proposal: Proposal,
+    *,
+    payload: dict[str, Any],
+    user: User,
+    registry: DepartmentRegistry,
+    expected_version: int | None = None,
+) -> Proposal:
+    """Bekleyen önerinin verisini düzenler; ajanın ilk hâli korunur, fark denetime yazılır."""
+    if not user.can_see(proposal.department):
+        raise ProposalError("Bu departmanın önerileri için yetkiniz yok.")
+    if not is_current(session, proposal):
+        raise ProposalConflictError("Bu öneri artık geçerli değil (yönlendirme düzeltilmiş).")
+    proposal = _lock(session, proposal)
+    if proposal.status is not ProposalStatus.PENDING:
+        raise ProposalConflictError("Yalnızca onay bekleyen öneriler düzenlenebilir.")
+    if expected_version is not None and proposal.version != expected_version:
+        raise ProposalConflictError("Öneri siz incelerken değişti; güncel hâlini gözden geçirin.")
+
+    department = registry.get(proposal.department, include_archived=True)
+    ptype = department.proposal_type(proposal.type) if department else None
+    if ptype is None:
+        raise ProposalError(f"Öneri tipi kayıtlı değil: {proposal.department}/{proposal.type}")
+
+    try:
+        validated = ptype.schema.model_validate(payload)
+    except ValidationError as exc:
+        field_errors = [
+            {
+                "loc": list(err["loc"]),
+                "msg": err["msg"],
+                "type": err["type"],
+            }
+            for err in exc.errors()
+        ]
+        raise ProposalValidationError(field_errors) from exc
+
+    old_payload = copy.deepcopy(proposal.payload)
+    if ptype.on_edit is not None:
+        try:
+            old_model = ptype.schema.model_validate(old_payload)
+        except ValidationError:
+            old_model = validated
+        validated = ptype.on_edit(old_model, validated)
+
+    new_payload = validated.model_dump(mode="json")
+    changes = _payload_diff(old_payload, new_payload)
+    if not changes:
+        return proposal
+
+    if proposal.original_payload is None:
+        proposal.original_payload = old_payload
+    proposal.payload = new_payload
+    proposal.version += 1
+    if ptype.summarize is not None:
+        proposal.summary = ptype.summarize(validated)
+    proposal.edited_by = _user_actor(user)
+    proposal.edited_at = _now()
+    session.flush()
+
+    audit.record(
+        session,
+        actor=_user_actor(user),
+        action="proposal.edited",
+        entity_type="email",
+        entity_id=proposal.email_id,
+        data=_proposal_data(
+            proposal,
+            version=proposal.version,
+            changed_fields=list(changes.keys()),
+            changes=changes,
+        ),
+    )
+    return proposal
+
+
 def approve(
-    session: Session, proposal: Proposal, *, user: User, registry: DepartmentRegistry
+    session: Session,
+    proposal: Proposal,
+    *,
+    user: User,
+    registry: DepartmentRegistry,
+    expected_version: int | None = None,
 ) -> Proposal:
     _check_access(session, proposal, user)
     proposal = _lock(session, proposal)
     if proposal.status is not ProposalStatus.PENDING:
         raise ProposalError("Bu öneri artık onay beklemiyor.")
+    if expected_version is not None and proposal.version != expected_version:
+        raise ProposalConflictError("Öneri siz incelerken değişti; güncel hâlini gözden geçirin.")
     _decide(session, proposal, ProposalStatus.APPROVED, _user_actor(user), None)
     return execute(session, proposal, registry=registry, actor=_user_actor(user))
 

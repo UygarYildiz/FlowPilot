@@ -31,6 +31,7 @@ const actionLabel: Record<string, string> = {
   'agent.ran': 'Ajan e-postayı inceledi',
   'agent.failed': 'Ajan çalışamadı',
   'proposal.created': 'Ajan öneri hazırladı',
+  'proposal.edited': 'Öneri düzenlendi',
   'proposal.approved': 'Öneri onaylandı',
   'proposal.rejected': 'Öneri reddedildi',
   'proposal.executed': 'Öneri uygulandı',
@@ -532,4 +533,21 @@ export const PILOT_APPLICATIONS_TEXT = {
   deleteConfirmOk: 'Kalıcı olarak sil',
   deleteConfirmCancel: 'Vazgeç',
   deletedNotice: 'Başvuru kalıcı olarak silindi.',
+} as const
+
+export const PROPOSAL_EDIT_TEXT = {
+  editButton: 'Düzenle',
+  editedBadge: 'Düzenlendi',
+  editedByPrefix: 'Düzenleyen',
+  showOriginal: 'Ajanın ilk hâlini göster',
+  hideOriginal: 'Ajanın ilk hâlini gizle',
+  saveButton: 'Kaydet',
+  savingButton: 'Kaydediliyor…',
+  cancelButton: 'Vazgeç',
+  addItemButton: 'Kalem ekle',
+  removeItemButton: 'Sil',
+  changedFieldsPrefix: 'Değişen alanlar',
+  supplierSelectLabel: 'Seçilen tedarikçi',
+  headerSection: 'Başlık bilgileri',
+  linesSection: 'Satırlar',
 } as const

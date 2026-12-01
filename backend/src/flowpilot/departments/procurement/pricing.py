@@ -197,3 +197,59 @@ def summary(data: PriceUpdateData) -> str:
     when = f", {data.valid_from:%d.%m.%Y} itibarıyla" if data.valid_from else ""
     detail = f": {', '.join(parts)}" if parts else ""
     return f"{data.supplier} fiyatlarını güncelle — {len(data.items)} ürün{detail}{when}"
+
+
+def revalidate_update(_old: PriceUpdateData, data: PriceUpdateData) -> PriceUpdateData:
+    """Düzenlenen fiyat kalemlerinde değişim yüzdelerini ve deterministik uyarıları yeniler."""
+    issues: list[Issue] = []
+    supplier = data.supplier.strip()
+    if not supplier:
+        issues.append(Issue(field="supplier", level="warning", message="Tedarikçi adı yok."))
+    currency = (data.currency or "").strip().upper() or None
+    if currency is None:
+        issues.append(Issue(field="currency", level="error", message="Para birimi yok."))
+    elif currency not in DEMO_FX_TRY:
+        issues.append(Issue(field="currency", level="warning", message="Bilinmeyen para birimi."))
+
+    items: list[PriceItem] = []
+    for index, item in enumerate(data.items):
+        prefix = f"items[{index}]"
+        code = item.product_code.strip()
+        if item.new_price <= 0:
+            issues.append(
+                Issue(
+                    field=f"{prefix}.new_price",
+                    level="error",
+                    message="Fiyat sıfırdan büyük değil.",
+                )
+            )
+        if code not in PRODUCTS:
+            issues.append(
+                Issue(field=f"{prefix}.product_code", level="warning", message="Kod katalogda yok.")
+            )
+        change = (
+            ((item.new_price - item.previous_price) / item.previous_price * 100).quantize(
+                Decimal("0.1"), ROUND_HALF_UP
+            )
+            if item.previous_price is not None and item.previous_price > 0
+            else None
+        )
+        items.append(
+            item.model_copy(
+                update={
+                    "product_code": code,
+                    "description": item.description.strip(),
+                    "change_pct": change,
+                }
+            )
+        )
+    if not items:
+        issues.append(Issue(field="items", level="error", message="Fiyat kalemi bulunamadı."))
+    return data.model_copy(
+        update={
+            "supplier": supplier,
+            "currency": currency,
+            "items": items,
+            "issues": issues,
+        }
+    )

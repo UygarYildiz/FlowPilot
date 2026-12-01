@@ -9,7 +9,7 @@ import json
 import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from flowpilot.departments.procurement.validation import Issue, numbers_in
 from flowpilot.llm import LLMClient
@@ -17,6 +17,7 @@ from flowpilot.llm import LLMClient
 TASK = "procurement.reply_draft"
 REFERENCE = re.compile(r"\b(?:PO|SAT|SO|TK|AR)-\d{2,4}-\d{2,5}\b", re.IGNORECASE)
 KIND_LABEL = {"order_status_inquiry": "sipariş durumu", "supplier_complaint": "tedarikçi şikâyeti"}
+PRIORITY_LABEL = {"low": "düşük", "normal": "normal", "high": "yüksek", "urgent": "acil"}
 
 SYSTEM = """Sen Atlas Endüstri A.Ş.'nin satın alma biriminde çalışan bir asistansın.
 Bir tedarikçinin e-postasını okuyup satın alma uzmanı için kısa bir özet, öncelik önerisi ve
@@ -57,6 +58,14 @@ class ReplyDraftData(BaseModel):
     references: list[str] = Field(default_factory=list)
     records: list[dict[str, Any]] = Field(default_factory=list)
     issues: list[Issue] = Field(default_factory=list)
+
+    @field_validator("to", "subject", "body")
+    @classmethod
+    def _non_empty(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Bu alan boş bırakılamaz.")
+        return stripped
 
 
 def references_in(*texts: str) -> list[str]:
@@ -118,3 +127,14 @@ def draft_reply(
         records=records,
         issues=issues,
     )
+
+
+def summary(data: ReplyDraftData) -> str:
+    label = KIND_LABEL.get(data.kind, data.kind)
+    found = "kayıt bulundu" if data.records else "kayıt bulunamadı"
+    return f"Yanıt taslağı ({label}, öncelik: {PRIORITY_LABEL[data.priority]}; {found})"
+
+
+def revalidate_reply(_old: ReplyDraftData, data: ReplyDraftData) -> ReplyDraftData:
+    """İnsan yanıt taslağını düzenlediğinde yapay zekâ sayı-kaynak uyarıları temizlenir."""
+    return data.model_copy(update={"issues": []})

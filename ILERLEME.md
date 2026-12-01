@@ -239,6 +239,9 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
    **Senin kararınla sıradaki büyük iş:** "Onayla ve uygula" gerçekten iş görecek: öneriler onaydan önce düzenlenebilecek,
    onaylanan yanıt tedarikçiye gerçekten e-posta olarak gidecek (güvenlik için test kipi: önce senin adresine; demoda kapalı),
    onaylanan teklif/taslak/talepler yeni "Satın Alma" ekranlarında görünecek, isteyen dış sistemlere bildirim gidecek.
+   İlk adım bitti: öneriler onaydan önce düzenlenebiliyor ("Düzenle" → değiştir → kaydet; ajanın ilk hâli
+   saklanıyor). Denetimde bulduğum yarış durumu da kapandı: öneriyi siz bakarken başkası değiştirdiyse onay reddediliyor ve
+   güncel hâli gösteriliyor. Sırada onaylanan yanıtın gerçekten gönderilmesi.
    **Senin kararın:** ajanın yanıt yazarken şirket politikalarına (yüklenen belgelere) bakıp kaynak göstermesi (RAG) —
    kapanıştan önce mi yapalım, sonraya mı bırakalım?
 1. **Yapıldı:** ayar dosyasındaki kutun panele taşındı; artık "Posta kutuları"nda yanındaki Etkin/Kapalı anahtarıyla

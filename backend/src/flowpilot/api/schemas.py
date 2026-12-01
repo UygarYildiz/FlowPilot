@@ -134,6 +134,10 @@ class ProposalOut(BaseModel):
     type_label: str
     summary: str
     payload: dict[str, Any]
+    original_payload: dict[str, Any] | None = None
+    version: int = 1
+    edited_by: str | None = None
+    edited_at: datetime | None = None
     status: ProposalStatus
     requires_approval: bool
     created_at: datetime
@@ -145,6 +149,15 @@ class ProposalOut(BaseModel):
     result: dict[str, Any] | None
     error: str | None
     current: bool
+
+
+class ProposalEditIn(BaseModel):
+    payload: dict[str, Any]
+    expected_version: int | None = Field(default=None, ge=1)
+
+
+class ProposalApproveIn(BaseModel):
+    expected_version: int | None = Field(default=None, ge=1)
 
 
 class AgentRunOut(BaseModel):

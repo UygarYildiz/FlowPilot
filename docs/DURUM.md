@@ -112,8 +112,12 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
    (testle), İngilizce README + Türkçe özet + Mermaid + ölçüm tablosu, `docs/images/` (yalnızca kurgusal demo), `SECURITY.md`, CI'da
    Docker derlemesi. 222 test. Not: demoda JSON içindeki tarihler kaymadığı için bir iç talep "istenen tarih geçmiş" uyarısı gösteriyor.
    14+ commit gönderilmedi (kullanıcı onayı).
-9. Sonra: README/GIF (kullanıcı: sonra), CHANGELOG `v1.0.0`, yayın (Render: web + worker).
-10. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
+9. **Sürüyor: onay gerçekten işlevsel (A–D, ADR-027 yazılacak).** A düzenlenebilir öneriler: Neon yazdı (`PATCH /api/proposals/{id}`,
+   `original_payload`/`edited_by`/`edited_at` göç `b4c5d6e7f8a9`, `summarize`/`on_edit` kancaları, 5 düzenleyici; 227 + 33 test).
+   Denetim 🔧: onay sürüm kontrolsüzdü → `Proposal.version` + `expected_version` + 409 (onay ve düzenleme); 229 + 34 test; göç dev
+   DB'ye uygulandı; **A yapıldı, commit**. Sırada B (SMTP gönderim; e-posta gönderen onayda `expected_version` zorunlu olacak).
+10. Sonra: README/GIF (kullanıcı: sonra), CHANGELOG `v1.0.0`, yayın (Render: web + worker).
+11. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
 
 ## Açık sorular
 - **Kullanıcı kararı (2026-12-01): onay gerçekten işlevsel olmalı, "ürün" ortaya koyuyoruz.** Plan (ADR-027 yazılacak): (A) öneriler
