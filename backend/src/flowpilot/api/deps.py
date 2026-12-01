@@ -28,12 +28,14 @@ def get_storage() -> AttachmentStorage:
     return LocalStorage(get_settings().storage_dir)
 
 
-def registry() -> DepartmentRegistry:
-    return get_registry()
-
-
 Db = Annotated[Session, Depends(get_db)]
 Storage = Annotated[AttachmentStorage, Depends(get_storage)]
+
+
+def registry(db: Db) -> DepartmentRegistry:
+    return get_registry(db)
+
+
 Registry = Annotated[DepartmentRegistry, Depends(registry)]
 
 

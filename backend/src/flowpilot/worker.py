@@ -365,6 +365,8 @@ def run_multi_worker(
     storage: AttachmentStorage,
     classifier: Classifier,
     registry: DepartmentRegistry,
+    refresh_registry: Callable[[], DepartmentRegistry] | None = None,
+    build_classifier: Callable[[DepartmentRegistry], Classifier] | None = None,
     since_days: int | None = None,
     idle_seconds: float = 300.0,
     poll_seconds: float = 60.0,
@@ -383,6 +385,8 @@ def run_multi_worker(
     next_reload_at = 0.0
     db_backoff = 5.0
     logged_empty = False
+    current_registry = registry
+    current_classifier = classifier
 
     def close_all() -> None:
         for entry in managed.values():
@@ -524,10 +528,21 @@ def run_multi_worker(
                         entry.next_retry_at = monotonic() + entry.backoff
                         entry.backoff = min(entry.backoff * 2, 300.0)
 
+                if refresh_registry is not None:
+                    latest_registry = refresh_registry()
+                    if latest_registry is not current_registry:
+                        current_registry = latest_registry
+                        if build_classifier is not None:
+                            current_classifier = build_classifier(current_registry)
+                        log.info(
+                            "Departman yapılandırması yenilendi (%d departman)",
+                            len(current_registry),
+                        )
+
                 classify = classify_pending(
-                    session_scope, classifier=classifier, max_deferrals=max_deferrals
+                    session_scope, classifier=current_classifier, max_deferrals=max_deferrals
                 )
-                agents = run_pending_agents(session_scope, registry=registry)
+                agents = run_pending_agents(session_scope, registry=current_registry)
                 report = CycleReport(ingested_total, classify, agents, monotonic() - started)
                 _log_cycle(report)
                 db_backoff = 5.0

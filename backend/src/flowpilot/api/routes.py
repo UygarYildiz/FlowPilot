@@ -280,7 +280,7 @@ def list_emails(
 
 
 def _proposal_out(db: Db, proposal: Proposal, registry: DepartmentRegistry) -> ProposalOut:
-    department = registry.get(proposal.department)
+    department = registry.get(proposal.department, include_archived=True)
     ptype = department.proposal_type(proposal.type) if department else None
     return ProposalOut(
         id=proposal.id,
@@ -569,4 +569,7 @@ def reset_demo(user: CurrentUser, db: Db, storage: Storage) -> DemoResetOut:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     except demo.DemoError as exc:
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, str(exc)) from exc
+    from flowpilot.bootstrap import invalidate_registry_cache
+
+    invalidate_registry_cache()
     return DemoResetOut(emails=report.emails, proposals=report.proposals)

@@ -10,6 +10,7 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    CheckConstraint,
     DateTime,
     Enum,
     Float,
@@ -332,4 +333,73 @@ class Mailbox(Base):
 
     __table_args__ = (
         UniqueConstraint("host", "username", "folder", name="uq_mailbox_host_username_folder"),
+    )
+
+
+class CompanyProfileRecord(Base):
+    """Şirket profili (tek satır; ADR-025): karar motoru talimatları ve sürüm sayacı."""
+
+    __tablename__ = "company_profile"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False, default=1)
+    name: Mapped[str] = mapped_column(String(200))
+    short_name: Mapped[str | None] = mapped_column(String(100), default=None)
+    description: Mapped[str] = mapped_column(Text, default="")
+    internal_domains: Mapped[list[str]] = mapped_column(ARRAY(String(255)), default=list)
+    config_version: Mapped[int] = mapped_column(BigInteger, default=1)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, onupdate=_now
+    )
+
+    __table_args__ = (CheckConstraint("id = 1", name="ck_company_profile_singleton"),)
+
+
+class DepartmentRecord(Base):
+    """Veritabanında yapılandırılan departman tanımı (ADR-025)."""
+
+    __tablename__ = "department"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="")
+    color: Mapped[str | None] = mapped_column(String(32), default=None)
+    position: Mapped[int] = mapped_column(default=0)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, onupdate=_now
+    )
+
+    intents: Mapped[list["DepartmentIntentRecord"]] = relationship(
+        back_populates="department",
+        cascade="all, delete-orphan",
+        order_by=lambda: (DepartmentIntentRecord.position, DepartmentIntentRecord.key),
+    )
+
+
+class DepartmentIntentRecord(Base):
+    """Bir departmanın e-posta konu türü (intent) tanımı (ADR-025)."""
+
+    __tablename__ = "department_intent"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    department_key: Mapped[str] = mapped_column(
+        String(64), ForeignKey("department.key", ondelete="CASCADE")
+    )
+    key: Mapped[str] = mapped_column(String(64))
+    label: Mapped[str] = mapped_column(String(200), default="")
+    description: Mapped[str] = mapped_column(Text, default="")
+    examples: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    position: Mapped[int] = mapped_column(default=0)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, onupdate=_now
+    )
+
+    department: Mapped[DepartmentRecord] = relationship(back_populates="intents")
+
+    __table_args__ = (
+        UniqueConstraint("department_key", "key", name="uq_department_intent_dept_key"),
+        Index("ix_department_intent_department_key", "department_key"),
     )

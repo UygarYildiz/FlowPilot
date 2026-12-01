@@ -9,6 +9,7 @@ Zorunlu: `key/name/description/intents`. İsteğe bağlı (ADR-014): `agent` ve 
 salt-okunurdur: her çağrı geri alınan bir SAVEPOINT içinde çalışır.
 """
 
+import re
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -122,12 +123,52 @@ class ProposalType:
     description: str = ""
 
 
+_LEGAL_SUFFIX_RE = re.compile(
+    r"\s+(?:A\.Ş\.|A\.S\.|Ltd\.\s*Şti\.|Ltd\.\s*Sti\.|Ltd\.|Inc\.|LLC|GmbH|Corp\.)$",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True)
+class CompanyProfile:
+    """Şirket profili (ADR-025): karar motoru talimatlarını şirket bağlamıyla doldurur."""
+
+    name: str
+    description: str = ""
+    internal_domains: tuple[str, ...] = ()
+    short_name: str | None = None
+
+    @property
+    def display_name(self) -> str:
+        """Yasal ek (A.Ş., Ltd. vb.) olmadan şirket adı."""
+        stripped = _LEGAL_SUFFIX_RE.sub("", self.name.strip()).strip()
+        return stripped or self.name.strip()
+
+    @property
+    def effective_short_name(self) -> str:
+        """Kısa ad verilmişse onu, yoksa yasal eksiz şirket adını döndürür."""
+        if self.short_name and self.short_name.strip():
+            return self.short_name.strip()
+        return self.display_name
+
+
+@dataclass(frozen=True)
+class DepartmentPlugin:
+    """Koddan gelen departman eklentisi: DB'deki aynı `key`'li departmana bağlanır."""
+
+    key: str
+    agent: Agent | None = None
+    proposal_types: tuple[ProposalType, ...] = field(default_factory=tuple)
+    tools: tuple[Tool, ...] = field(default_factory=tuple)
+
+
 @dataclass(frozen=True)
 class Intent:
     key: str
     description: str
     examples: tuple[str, ...] = ()
     label: str = ""  # panelde gösterilen kısa ad; boşsa anahtar gösterilir
+    archived: bool = False
 
 
 @dataclass(frozen=True)
@@ -139,9 +180,28 @@ class Department:
     agent: Agent | None = None
     proposal_types: tuple[ProposalType, ...] = field(default_factory=tuple)
     tools: tuple[Tool, ...] = field(default_factory=tuple)
+    color: str | None = None
+    archived: bool = False
+    archived_intents: tuple[Intent, ...] = field(default_factory=tuple)
 
     def intent_keys(self) -> set[str]:
         return {intent.key for intent in self.intents}
+
+    def find_intent(self, key: str, *, include_archived: bool = False) -> Intent | None:
+        for intent in self.intents:
+            if intent.key == key:
+                return intent
+        if include_archived:
+            for intent in self.archived_intents:
+                if intent.key == key:
+                    return intent
+        return None
+
+    def intent_label(self, key: str) -> str:
+        intent = self.find_intent(key, include_archived=True)
+        if intent is None:
+            return key
+        return intent.label or intent.key
 
     def proposal_type(self, key: str) -> ProposalType | None:
         return next((p for p in self.proposal_types if p.key == key), None)
@@ -152,15 +212,29 @@ class RegistryError(ValueError):
 
 
 class DepartmentRegistry:
-    def __init__(self, departments: Iterable[Department] = ()) -> None:
+    def __init__(
+        self,
+        departments: Iterable[Department] = (),
+        *,
+        archived: Iterable[Department] = (),
+        company: CompanyProfile | None = None,
+    ) -> None:
         self._departments: dict[str, Department] = {}
+        self._archived: dict[str, Department] = {}
+        self.company: CompanyProfile | None = company
         for department in departments:
             self.register(department)
+        for department in archived:
+            if department.key == UNKNOWN:
+                raise RegistryError(f"'{UNKNOWN}' ayrılmış bir anahtardır")
+            if department.key in self._departments or department.key in self._archived:
+                raise RegistryError(f"Departman zaten kayıtlı: {department.key}")
+            self._archived[department.key] = department
 
     def register(self, department: Department) -> None:
         if department.key == UNKNOWN:
             raise RegistryError(f"'{UNKNOWN}' ayrılmış bir anahtardır")
-        if department.key in self._departments:
+        if department.key in self._departments or department.key in self._archived:
             raise RegistryError(f"Departman zaten kayıtlı: {department.key}")
         if not department.intents:
             raise RegistryError(f"Departmanın en az bir intent'i olmalı: {department.key}")
@@ -179,8 +253,25 @@ class DepartmentRegistry:
         if self._departments.pop(key, None) is None:
             raise RegistryError(f"Departman kayıtlı değil: {key}")
 
-    def get(self, key: str) -> Department | None:
-        return self._departments.get(key)
+    def get(self, key: str, *, include_archived: bool = False) -> Department | None:
+        dept = self._departments.get(key)
+        if dept is None and include_archived:
+            return self._archived.get(key)
+        return dept
+
+    def department_name(self, key: str) -> str:
+        """Arşivlenmiş olsa bile departmanın görünen adını çözer; bulunamazsa anahtarını döner."""
+        dept = self.get(key, include_archived=True)
+        return dept.name if dept is not None else key
+
+    def intent_label(self, department_key: str, intent_key: str) -> str:
+        """Arşivlenmiş olsa bile intent etiketini çözer; bulunamazsa anahtarını döner."""
+        dept = self.get(department_key, include_archived=True)
+        return dept.intent_label(intent_key) if dept is not None else intent_key
+
+    def all_departments(self) -> list[Department]:
+        """Etkin ve arşivlenmiş bütün departmanları döndürür."""
+        return [*self._departments.values(), *self._archived.values()]
 
     def keys(self) -> list[str]:
         return list(self._departments)

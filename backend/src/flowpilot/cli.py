@@ -19,7 +19,11 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from flowpilot.bootstrap import get_registry
+from flowpilot.bootstrap import (
+    get_registry_from_scope,
+    get_template_registry,
+    invalidate_registry_cache,
+)
 from flowpilot.config import Settings, get_settings
 from flowpilot.core.db import session_scope
 from flowpilot.core.decision.runner import classify_pending
@@ -59,7 +63,7 @@ def _ingest(args: argparse.Namespace, settings: Settings, parser: argparse.Argum
 
 
 def _classify(args: argparse.Namespace, settings: Settings) -> int:
-    classifier = build_classifier(settings, get_registry())
+    classifier = build_classifier(settings, get_registry_from_scope(session_scope))
     report = classify_pending(
         session_scope,
         classifier=classifier,
@@ -79,7 +83,9 @@ def _classify(args: argparse.Namespace, settings: Settings) -> int:
 def _agents(args: argparse.Namespace) -> int:
     from flowpilot.core.agent_runner import run_pending_agents
 
-    report = run_pending_agents(session_scope, registry=get_registry(), limit=args.limit)
+    report = run_pending_agents(
+        session_scope, registry=get_registry_from_scope(session_scope), limit=args.limit
+    )
     print(
         f"Ajan çalıştı: {report.succeeded}  Yeni öneri: {report.proposals}  "
         f"Hata: {len(report.failed)}"
@@ -118,7 +124,10 @@ def _eval_routing(args: argparse.Namespace, settings: Settings) -> int:
     dataset = Path(args.dataset)
     cases = routing.filter_split(routing.load_cases(dataset, Path(settings.seed_dir)), args.split)
     cases = cases[: args.limit]
-    classifier = build_classifier(settings, get_registry(), engine=args.engine)
+    # Değerlendirme koddaki Atlas şablonunu kullanır; DB'deki düzenlemelerden etkilenmez.
+    classifier = build_classifier(
+        settings, get_template_registry(with_agents=False), engine=args.engine
+    )
 
     def progress(index: int, result: routing.CaseResult) -> None:
         mark = "✓" if result.department_correct else "✗"
@@ -175,7 +184,7 @@ def _worker(args: argparse.Namespace, settings: Settings, parser: argparse.Argum
         if (settings.imap_host and settings.imap_user and settings.imap_password)
         else None
     )
-    registry = get_registry()
+    registry = get_registry_from_scope(session_scope)
     classifier = build_classifier(settings, registry)
     scope = f"son {args.since_days} gün" if args.since_days else "yalnızca bundan sonra gelenler"
     logging.getLogger("flowpilot.worker").info(
@@ -195,6 +204,8 @@ def _worker(args: argparse.Namespace, settings: Settings, parser: argparse.Argum
             storage=LocalStorage(settings.storage_dir),
             classifier=classifier,
             registry=registry,
+            refresh_registry=lambda: get_registry_from_scope(session_scope),
+            build_classifier=lambda reg: build_classifier(settings, reg),
             since_days=args.since_days,
             idle_seconds=settings.imap_idle_seconds,
             poll_seconds=settings.imap_poll_seconds,
@@ -261,7 +272,7 @@ def _demo_build(settings: Settings) -> int:
 
     def process() -> None:
         ingested = run_source(SeedSource(settings.seed_dir), scope, MemoryStorage())
-        registry = get_registry()
+        registry = get_registry_from_scope(scope)
         classified = classify_pending(
             scope,
             classifier=build_classifier(settings, registry),
@@ -302,6 +313,7 @@ def _demo_reset(args: argparse.Namespace, settings: Settings) -> int:
             demo_password=settings.demo_password,
             actor="cli",
         )
+    invalidate_registry_cache()
     print(
         f"Demo sıfırlandı: {report.emails} e-posta, {report.proposals} öneri, "
         f"{report.attachments_restored} ek dosyası ({report.attachments_missing} eksik)"

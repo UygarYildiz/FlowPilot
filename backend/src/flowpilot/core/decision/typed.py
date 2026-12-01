@@ -1,7 +1,7 @@
 """Karar modeliyle (Clef / Jev) sınıflandırma.
 
 Generatif yoldan farkı: model yalnızca izinli cevaplara olasılık verir, geçersiz cevap üretemez.
-Sorular kayıt defterinden kurulur:
+Sorular kayıt defterinden ve şirket profilinden kurulur:
     act.<departman>     noul   — "Bu departmanın bu e-postada yapması gereken bir iş var mı?"
     intent.<departman>  choice — departmanın intent'lerinden hangisi?
     priority            score  — düşük / normal / yüksek / acil
@@ -15,9 +15,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from flowpilot.core.decision.engine import Classification
-from flowpilot.core.decision.prompt import EmailForDecision, build_user_prompt
+from flowpilot.core.decision.prompt import EmailForDecision, build_user_prompt, genitive_tr
 from flowpilot.core.decision.schema import ModelRoute, PriorityValue
-from flowpilot.core.registry import UNKNOWN, DepartmentRegistry
+from flowpilot.core.registry import UNKNOWN, CompanyProfile, DepartmentRegistry
 from flowpilot.llm import LLMError
 from flowpilot.llm.decision_model import DecisionModelClient
 
@@ -27,26 +27,8 @@ PROMPT_VERSION = "typed-v2"
 PROMPT_VERSIONS = ("typed-v2", "typed-v3")
 NO_DEPARTMENT = "none"
 
-# typed-v1 bağlamsızdı: model müşteriyi tedarikçiyle karıştırdı (satış e-postaları Satın Alma'ya).
-# v2: e-postanın kime geldiği, kimin satıcı/alıcı olduğu baştan söylenir; gönderen rolü sorulur.
-COMPANY_CONTEXT = (
-    "Bu e-postayı Atlas Endüstri A.Ş. aldı. Atlas Endüstri konveyör makarası, kaplin gibi makine "
-    "yedek parçaları üretir ve bunları MÜŞTERİLERİNE SATAR. Hammadde, parça ve hizmetleri ise "
-    "TEDARİKÇİLERİNDEN SATIN ALIR. Nakliye/kargo/gümrük firmaları Atlas'ın sevkiyatlarını taşır. "
-    "@atlas-endustri.example adresleri Atlas'ın kendi çalışanlarıdır."
-)
-DIRECTION_HINT = (
-    "Remember the direction of trade: a sender who buys from Atlas (orders, order changes, price "
-    "or catalogue requests for Atlas products) is a CUSTOMER; a sender who sells to Atlas (quotes, "
-    "price lists, invoices for what Atlas bought) is a SUPPLIER."
-)
-SENDER_ROLES = {
-    "supplier": "A company that sells goods or services to Atlas, or wants to",
-    "customer": "A company that buys Atlas products, or wants to",
-    "carrier": "A shipping, cargo, freight forwarding or customs company",
-    "internal": "An Atlas Endüstri employee (@atlas-endustri.example)",
-    "other": "Anyone else: newsletters, ads, banks, job applicants, automated messages",
-}
+_FALLBACK_COMPANY = CompanyProfile(name="Şirket")
+
 ROUTE_CUTOFF = 0.5
 PRIORITY_LEVELS: tuple[PriorityValue, ...] = ("low", "normal", "high", "urgent")
 PRIORITY_CRITERIA = [
@@ -57,24 +39,70 @@ PRIORITY_CRITERIA = [
 ]
 
 
+def _format_domains(domains: tuple[str, ...]) -> str:
+    return ", ".join(f"@{d.lstrip('@')}" for d in domains if d.strip())
+
+
+def build_company_context(company: CompanyProfile) -> str:
+    """E-postanın kime geldiğini, şirketin işini ve iç alan adlarını özetleyen bağlam metni."""
+    parts = [f"Bu e-postayı {company.name} aldı."]
+    if company.description.strip():
+        parts.append(company.description.strip())
+    domains = _format_domains(company.internal_domains)
+    if domains:
+        parts.append(
+            f"{domains} adresleri {genitive_tr(company.effective_short_name)} kendi çalışanlarıdır."
+        )
+    return " ".join(parts)
+
+
+def build_direction_hint(company: CompanyProfile) -> str:
+    short = company.effective_short_name
+    return (
+        f"Remember the direction of trade: a sender who buys from {short} (orders, order changes, "
+        f"price or catalogue requests for {short} products) is a CUSTOMER; a sender who sells to "
+        f"{short} (quotes, price lists, invoices for what {short} bought) is a SUPPLIER."
+    )
+
+
+def build_sender_roles(company: CompanyProfile) -> dict[str, str]:
+    short = company.effective_short_name
+    display = company.display_name
+    article = "An" if display[:1].lower() in {"a", "e", "i", "o", "u"} else "A"
+    domains = _format_domains(company.internal_domains)
+    internal = (
+        f"{article} {display} employee ({domains})" if domains else f"{article} {display} employee"
+    )
+    return {
+        "supplier": f"A company that sells goods or services to {short}, or wants to",
+        "customer": f"A company that buys {short} products, or wants to",
+        "carrier": "A shipping, cargo, freight forwarding or customs company",
+        "internal": internal,
+        "other": "Anyone else: newsletters, ads, banks, job applicants, automated messages",
+    }
+
+
 def build_questions(
     registry: DepartmentRegistry, version: str = PROMPT_VERSION
 ) -> dict[str, dict[str, Any]]:
     if version not in PROMPT_VERSIONS:
         raise ValueError(f"Bilinmeyen soru sürümü: {version}")
+    company = registry.company or _FALLBACK_COMPANY
+    display = company.display_name
+    direction_hint = build_direction_hint(company)
     questions: dict[str, dict[str, Any]] = {
         "sender_role": {
             "type": "choice",
-            "instructions": "Who is the sender of this email, from Atlas Endüstri's point of view?",
-            "criteria": SENDER_ROLES,
+            "instructions": f"Who is the sender of this email, from {display}'s point of view?",
+            "criteria": build_sender_roles(company),
         }
     }
     if version == "typed-v3":
         questions["primary"] = {
             "type": "choice",
             "instructions": (
-                "Which department of Atlas Endüstri is mainly responsible for acting on this "
-                f"email? Choose none if no department needs to act. {DIRECTION_HINT}"
+                f"Which department of {display} is mainly responsible for acting on this "
+                f"email? Choose none if no department needs to act. {direction_hint}"
             ),
             "criteria": {
                 **{d.key: f"{d.name}: {d.description}" for d in registry},
@@ -97,10 +125,10 @@ def build_questions(
             questions[f"act.{department.key}"] = {
                 "type": "noul",
                 "instructions": (
-                    f"Does the {department.name} department of Atlas Endüstri need to take "
+                    f"Does the {department.name} department of {display} need to take "
                     f"action on this email? {department.name} handles: {department.description} "
                     "Answer yes only if this department must do some work; being copied for "
-                    f"information is not enough. {DIRECTION_HINT}"
+                    f"information is not enough. {direction_hint}"
                 ),
             }
         questions[f"intent.{department.key}"] = {
@@ -128,7 +156,8 @@ class DecisionModelClassifier:
     prompt_version: str = PROMPT_VERSION
 
     def __call__(self, email: EmailForDecision) -> Classification:
-        state = f"{COMPANY_CONTEXT}\n\n{build_user_prompt(email)}"
+        company = self.registry.company or _FALLBACK_COMPANY
+        state = f"{build_company_context(company)}\n\n{build_user_prompt(email)}"
         try:
             questions = build_questions(self.registry, self.prompt_version)
             answers = self.client.ask(state=state, questions=questions)

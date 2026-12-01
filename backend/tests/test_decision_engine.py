@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from flowpilot.bootstrap import get_registry
+from flowpilot.bootstrap import get_template_registry as get_registry
 from flowpilot.core.decision.engine import MAX_ATTEMPTS, LLMClassifier, classify, decide
 from flowpilot.core.decision.prompt import (
     ATTACHMENT_EXCERPT_CHARS,

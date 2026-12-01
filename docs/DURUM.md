@@ -3,7 +3,7 @@
 > Her çalışma oturumunun sonunda güncellenir. Bu dosya **kısa** kalır (en fazla ~60 satır).
 > Geçmiş burada birikmez: biten işler `gunluk/` ve `CHANGELOG.md`'ye gider.
 
-**Son güncelleme:** 2026-11-26
+**Son güncelleme:** 2026-11-30
 **Aktif sürüm:** v1 — Çekirdek + Procurement ([kapsam](surumler/v1.md))
 **Aşama:** M0–M5 bitti. M5: Procurement Agent beş intent (ADR-015 `new_quote`; ADR-016 `price_update`,
 `order_status_inquiry`, `supplier_complaint`, `purchase_request`). M6 1. parça sürüyor: işleyici (ADR-017) yazıldı,
@@ -85,12 +85,18 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
    taşı → bağlantı kopmadı; kapat 18:32:29 → 18:32:31 "izlemeden çıkarıldı"; aç → 18:33:02 yeniden bağlandı (IDLE).
    Kutu şimdi DB'de ve etkin. Not: Windows'ta işleyici Ctrl+C'ye IDLE beklemesinde ~30 sn geç yanıt veriyor (select
    kesilmiyor) → kısa bekleme dilimleriyle düzeltilmeli.
-6. Sonra: README/GIF (kullanıcı: sonra), CHANGELOG `v1.0.0`, yayın (Render: web + worker).
-7. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
+6. **Sürüyor: departmanlar ve şirket profili yapılandırılabilir (kullanıcı 2026-11-30 "şimdi başlayın"; ADR-025 yazılacak).**
+   4 adım: (1) `department`, `department_intent`, `company_profile` tabloları + Atlas tohumu + kayıt defteri DB'den,
+   ajanlar koddan eklenti; talimatlar profilden ama tohumla birebir aynı metin (ölçüm geçerli kalsın) — **yapıldı (ADR-025)**: Neon yazdı (göç `f2a3b4c5d6e7` + tohum,
+   `core/departments.py`, `config_version` önbelleği, eval koddaki Atlas şablonuyla); Claude denetledi: 203 test (1 test
+   düzeltildi), göç dev DB'ye uygulandı (4 departman, 17 intent; rotalar tanımlı; DB talimatı = şablon talimatı),
+   `demo_snapshot.json`'a yeni 3 tablo eklendi (yapay zekâ yeniden çalıştırılmadı), commit;
+   (2) düzenleme API'si, (3) panel ekranı, (4) hazır şablonlar + "Dene". Neon modeli `gemini-4-neon-medium` (kullanıcı isteği).
+7. Sonra: README/GIF (kullanıcı: sonra), CHANGELOG `v1.0.0`, yayın (Render: web + worker).
+8. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
 
 ## Açık sorular
-- **Kurulabilir sürüm (v1.1) — kullanıcı kararı: önce demo bitsin, sonra ele alınır:** departmanları koddan ayar/panele almak (en büyük iş,
-  ADR-004), panelden kullanıcı yönetimi, tek komutla Docker kurulumu + README, gizlilik/model seçimi (ücretsiz Gemini'ye
+- **Kurulabilir sürüm (v1.1):** departman yapılandırması başladı (kullanıcı 2026-11-30); kalanlar demodan sonra: panelden kullanıcı yönetimi, tek komutla Docker kurulumu + README, gizlilik/model seçimi (ücretsiz Gemini'ye
   gerçek posta gitmesin; isteğe bağlı yerel model). Doğruluk yalnızca kurgusal veriyle ölçüldü.
 - Canlı demonun barındırılacağı yer: ADR-009 Render diyor; kullanıcı yayını gerçek posta denemesinden sonraya bıraktı.
 - Çok kiracılık (her şirket kendi hesabı) ve "Google ile bağla" (OAuth) v1 dışında kalır.

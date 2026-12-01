@@ -2,7 +2,7 @@ from pathlib import Path
 
 from conftest import BACKEND, SEED_DIR
 
-from flowpilot.bootstrap import get_registry
+from flowpilot.bootstrap import get_template_registry as get_registry
 from flowpilot.core.decision.engine import Classification
 from flowpilot.core.decision.schema import ModelRoute
 from flowpilot.evals import routing

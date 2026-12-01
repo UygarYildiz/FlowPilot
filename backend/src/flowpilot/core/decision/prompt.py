@@ -1,16 +1,72 @@
-"""Decision Engine prompt'u. Departman ve intent listesi kayıt defterinden kurulur.
+"""Decision Engine prompt'u. Departman, intent ve şirket bilgisi kayıt defterinden kurulur.
 
 Prompt değiştiğinde `PROMPT_VERSION` artırılır; her karar hangi sürümle verildiğini saklar.
 """
 
 from dataclasses import dataclass, field
 
-from flowpilot.core.registry import UNKNOWN, DepartmentRegistry
+from flowpilot.core.registry import UNKNOWN, CompanyProfile, DepartmentRegistry
 
 PROMPT_VERSION = "decision-v1"
 
 # Ek metinlerinden karar için yeterli bir kesit alınır (tam metin ajanlara gider).
 ATTACHMENT_EXCERPT_CHARS = 1500
+
+_FALLBACK_COMPANY = CompanyProfile(name="Şirket")
+
+_TR_LOWER = str.maketrans("Iİ", "ıi")
+_BACK_VOWELS = frozenset("aıou")
+_FRONT_VOWELS = frozenset("eiöü")
+_VOWELS = _BACK_VOWELS | _FRONT_VOWELS
+
+
+def _tr_lower(text: str) -> str:
+    return text.translate(_TR_LOWER).lower()
+
+
+def _last_vowel_and_ends_with_vowel(name: str) -> tuple[str, bool]:
+    stripped = name.strip()
+    lower = _tr_lower(stripped)
+    # Türkçe kısaltmalar: "A.Ş." ("a-şe" → e), "Şti." ("şti" → i), "Ltd." ("limited" → e)
+    if lower.endswith(("a.ş.", "a.s.")):
+        return ("e", True)
+    if lower.endswith(("şti.", "sti.")):
+        return ("i", True)
+    if lower.endswith("ltd."):
+        return ("e", True)
+    letters = [ch for ch in lower if ch.isalpha()]
+    if not letters:
+        return ("e", False)
+    ends_vowel = letters[-1] in _VOWELS
+    for ch in reversed(letters):
+        if ch in _VOWELS:
+            return (ch, ends_vowel)
+    return ("e", ends_vowel)
+
+
+def dative_tr(name: str) -> str:
+    """Türkçe yönelme eki (-e/-a/-ye/-ya): `Atlas Endüstri A.Ş.` → `Atlas Endüstri A.Ş.'ye`."""
+    clean = name.strip()
+    vowel, ends_vowel = _last_vowel_and_ends_with_vowel(clean)
+    base = "a" if vowel in _BACK_VOWELS else "e"
+    suffix = f"y{base}" if ends_vowel else base
+    return f"{clean}'{suffix}"
+
+
+def genitive_tr(name: str) -> str:
+    """Türkçe ilgi eki (-ın/-in/-un/-ün/-nın/-nin/-nun/-nün): `Atlas` → `Atlas'ın`."""
+    clean = name.strip()
+    vowel, ends_vowel = _last_vowel_and_ends_with_vowel(clean)
+    if vowel in ("a", "ı"):
+        base = "ın"
+    elif vowel in ("o", "u"):
+        base = "un"
+    elif vowel in ("ö", "ü"):
+        base = "ün"
+    else:
+        base = "in"
+    suffix = f"n{base}" if ends_vowel else base
+    return f"{clean}'{suffix}"
 
 
 @dataclass(frozen=True)
@@ -31,8 +87,9 @@ class EmailForDecision:
 
 
 def build_system_prompt(registry: DepartmentRegistry) -> str:
+    company = registry.company or _FALLBACK_COMPANY
     lines = [
-        "Atlas Endüstri A.Ş.'ye gelen kurumsal e-postaları sınıflandıran bir yönlendirme "
+        f"{dative_tr(company.name)} gelen kurumsal e-postaları sınıflandıran bir yönlendirme "
         "motorusun.",
         "Görevin: e-postayla hangi departman(lar)ın ilgilenmesi gerektiğine, her biri için amacına",
         "(intent), önceliğine ve önerilen işe karar vermek.",

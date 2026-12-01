@@ -2945,6 +2945,301 @@
     "done_by": null,
     "done_at": null
    }
+  ],
+  "company_profile": [
+   {
+    "id": 1,
+    "name": "Atlas Endüstri A.Ş.",
+    "short_name": "Atlas",
+    "description": "Atlas Endüstri konveyör makarası, kaplin gibi makine yedek parçaları üretir ve bunları MÜŞTERİLERİNE SATAR. Hammadde, parça ve hizmetleri ise TEDARİKÇİLERİNDEN SATIN ALIR. Nakliye/kargo/gümrük firmaları Atlas'ın sevkiyatlarını taşır.",
+    "internal_domains": [
+     "atlas-endustri.example"
+    ],
+    "config_version": 1,
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   }
+  ],
+  "department": [
+   {
+    "key": "procurement",
+    "name": "Satın Alma",
+    "description": "Tedarikçilerle ilişkiler ve şirketin dışarıdan mal/hizmet alımı: tedarikçi teklifleri, fiyat listeleri, satın alma talepleri, tedarikçiye verilen siparişler.",
+    "color": null,
+    "position": 0,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   },
+   {
+    "key": "finance",
+    "name": "Finans",
+    "description": "Faturalar, ödemeler ve tahsilatlar: tedarikçilerden gelen faturalar, müşterilerin ödeme bildirimleri, ödeme durumu soruları, fatura itirazları.",
+    "color": null,
+    "position": 1,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   },
+   {
+    "key": "sales_orders",
+    "name": "Satış ve Sipariş",
+    "description": "Müşterilerin şirketimizden aldığı ürünler: yeni siparişler, sipariş değişiklikleri, müşterilerin sipariş durumu soruları, fiyat/ürün talepleri.",
+    "color": null,
+    "position": 2,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   },
+   {
+    "key": "logistics",
+    "name": "Lojistik",
+    "description": "Malların fiziksel hareketi: sevkiyat planlama, nakliye/kargo firmalarıyla iletişim, teslimat gecikmeleri, eksik veya hasarlı teslimatlar, irsaliyeler.",
+    "color": null,
+    "position": 3,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   }
+  ],
+  "department_intent": [
+   {
+    "id": "f5f5a010-a500-50aa-880c-1ae03b71b24e",
+    "department_key": "procurement",
+    "key": "new_quote",
+    "label": "Yeni teklif",
+    "description": "Bir tedarikçi şirketimize fiyat teklifi gönderiyor (çoğunlukla PDF/Excel ekli).",
+    "examples": [
+     "SAT-2026-031 talebiniz için fiyat teklifimiz ektedir."
+    ],
+    "position": 0,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   },
+   {
+    "id": "ce8e0d46-8f66-540f-aed7-391d2f5aa353",
+    "department_key": "procurement",
+    "key": "price_update",
+    "label": "Fiyat güncellemesi",
+    "description": "Bir tedarikçi fiyat listesini veya ürün fiyatlarını güncelliyor.",
+    "examples": [
+     "1 Aralık itibarıyla geçerli güncel fiyat listemiz ektedir."
+    ],
+    "position": 1,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   },
+   {
+    "id": "dd24207a-ae9e-59dd-88fd-85815ee283d9",
+    "department_key": "procurement",
+    "key": "order_status_inquiry",
+    "label": "Sipariş durumu sorusu",
+    "description": "Bir tedarikçi, şirketimizin ona verdiği siparişin durumunu soruyor ya da teyit istiyor.",
+    "examples": [
+     "PO-2026-0902 siparişinin imzalı formu bize ulaşmadı, teyit eder misiniz?"
+    ],
+    "position": 2,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   },
+   {
+    "id": "b5b1b02a-dc73-5f7c-b0fe-034035d1c7af",
+    "department_key": "procurement",
+    "key": "supplier_complaint",
+    "label": "Tedarikçi şikâyeti",
+    "description": "Bir tedarikçi şikâyet, itiraz veya anlaşmazlık bildiriyor.",
+    "examples": [
+     "Şartname değişikliği bize yazılı bildirilmedi ve ek maliyet doğurdu."
+    ],
+    "position": 3,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   },
+   {
+    "id": "1d2ae72b-bb04-5cc5-a1cc-c8cfd684f4f3",
+    "department_key": "procurement",
+    "key": "purchase_request",
+    "label": "İç satın alma talebi",
+    "description": "Şirket içinden bir birim malzeme veya hizmet satın alınmasını talep ediyor.",
+    "examples": [
+     "Hat 3 bakımı için 2 adet pompa ve 12 filtre gerekiyor."
+    ],
+    "position": 4,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   },
+   {
+    "id": "76d403a2-6574-5591-bda2-4414bfe0f612",
+    "department_key": "finance",
+    "key": "invoice_received",
+    "label": "Gelen fatura",
+    "description": "Bir tedarikçi şirketimize fatura gönderiyor (e-fatura, PDF fatura).",
+    "examples": [
+     "OZR2026000412 numaralı e-faturanız ektedir."
+    ],
+    "position": 0,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   },
+   {
+    "id": "2c298cfe-89a7-5d3f-8a6d-1acdac287f5a",
+    "department_key": "finance",
+    "key": "payment_notice",
+    "label": "Ödeme bildirimi",
+    "description": "Bir müşteri ödeme yaptığını bildiriyor (EFT/havale dekontu).",
+    "examples": [
+     "ATL-2026-1156 faturasının ödemesi bugün EFT ile gönderildi."
+    ],
+    "position": 1,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   },
+   {
+    "id": "c21befa9-de2f-51ad-b1ed-1bdf784a61e7",
+    "department_key": "finance",
+    "key": "payment_status_inquiry",
+    "label": "Ödeme durumu sorusu",
+    "description": "Bir tedarikçi kendisine yapılacak ödemenin durumunu soruyor.",
+    "examples": [
+     "Vadesi geçen faturamızın ödemesi ne zaman yapılacak?"
+    ],
+    "position": 2,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   },
+   {
+    "id": "1835a418-20a7-5575-bce2-167ebc8ec395",
+    "department_key": "finance",
+    "key": "invoice_dispute",
+    "label": "Fatura itirazı",
+    "description": "Bir müşteri kendisine kesilen faturada hata bildiriyor veya düzeltme istiyor.",
+    "examples": [
+     "Faturada teslim edilmeyen ürünler de faturalandırılmış."
+    ],
+    "position": 3,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   },
+   {
+    "id": "5be2310c-785a-5adc-b70f-e03f9d61e5f6",
+    "department_key": "sales_orders",
+    "key": "new_order",
+    "label": "Yeni sipariş",
+    "description": "Bir müşteri şirketimize yeni sipariş veriyor.",
+    "examples": [
+     "Aşağıdaki ürünler için sipariş vermek istiyoruz: 8 adet tahrik makarası."
+    ],
+    "position": 0,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   },
+   {
+    "id": "7505060f-fa72-5328-9e6c-c893abecebb1",
+    "department_key": "sales_orders",
+    "key": "order_change",
+    "label": "Sipariş değişikliği",
+    "description": "Bir müşteri mevcut siparişinde değişiklik veya iptal istiyor.",
+    "examples": [
+     "SO-2026-0440 siparişindeki miktarı 10'dan 14'e çıkarmak istiyoruz."
+    ],
+    "position": 1,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   },
+   {
+    "id": "2b4b4ec4-d488-5e55-8eb1-709d952edde4",
+    "department_key": "sales_orders",
+    "key": "order_status_inquiry",
+    "label": "Sipariş durumu sorusu",
+    "description": "Bir müşteri verdiği siparişin durumunu soruyor.",
+    "examples": [
+     "Geçen hafta verdiğimiz sipariş ne zaman sevk edilecek?"
+    ],
+    "position": 2,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   },
+   {
+    "id": "dc6e2259-aeb8-5cbd-8cef-162aa665599d",
+    "department_key": "sales_orders",
+    "key": "customer_request",
+    "label": "Müşteri talebi",
+    "description": "Bir müşteri fiyat teklifi, ürün bilgisi veya katalog istiyor ya da memnuniyetsizlik bildiriyor.",
+    "examples": [
+     "ATL-KNV-220 için güncel fiyat ve teslim süresi alabilir miyiz?"
+    ],
+    "position": 3,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   },
+   {
+    "id": "6e7652f0-5e10-513d-b82e-98edacada1e3",
+    "department_key": "logistics",
+    "key": "shipment_request",
+    "label": "Sevkiyat talebi",
+    "description": "Bir sevkiyat için araç, nakliye veya gönderim planlaması isteniyor.",
+    "examples": [
+     "6 palet ürün yarın yüklemeye hazır, kapalı kasa araç ayarlayabilir misiniz?"
+    ],
+    "position": 0,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   },
+   {
+    "id": "88200e33-e381-5a8c-95a8-c1c14651d5fc",
+    "department_key": "logistics",
+    "key": "delivery_delay",
+    "label": "Teslimat gecikmesi",
+    "description": "Bir nakliye firması veya taraf sevkiyatın gecikeceğini bildiriyor.",
+    "examples": [
+     "HL-55120 sevkiyatınız yol çalışması nedeniyle bugün teslim edilemeyecek."
+    ],
+    "position": 1,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   },
+   {
+    "id": "ac704faa-27a8-53c7-9a4d-69d8f3f5f7b5",
+    "department_key": "logistics",
+    "key": "delivery_issue",
+    "label": "Teslimat sorunu",
+    "description": "Teslimatta eksik, fazla veya hasarlı ürün bildiriliyor.",
+    "examples": [
+     "Dünkü teslimatta 2 adet kaplin eksik geldi."
+    ],
+    "position": 2,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   },
+   {
+    "id": "61f6046a-c4ee-5ac0-bcae-f8cef770107a",
+    "department_key": "logistics",
+    "key": "shipping_info",
+    "label": "Sevkiyat bilgisi/belgesi",
+    "description": "Takip numarası, irsaliye, gümrük veya sevkiyat belgesi paylaşılıyor ya da isteniyor.",
+    "examples": [
+     "Sevkiyatın takip numarası ve irsaliyesi ektedir."
+    ],
+    "position": 3,
+    "archived_at": null,
+    "created_at": "2026-11-30T00:00:00+00:00",
+    "updated_at": "2026-11-30T00:00:00+00:00"
+   }
   ]
  }
 }

@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from flowpilot.bootstrap import get_registry
+from flowpilot.bootstrap import get_template_registry as get_registry
 from flowpilot.core.decision.prompt import EmailForDecision
 from flowpilot.core.decision.typed import DecisionModelClassifier, build_questions
 from flowpilot.llm import LLMError, LLMUnavailableError

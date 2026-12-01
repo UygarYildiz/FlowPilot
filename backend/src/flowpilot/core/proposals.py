@@ -352,7 +352,7 @@ def execute(
         raise ProposalError("Yalnızca onaylanmış öneriler uygulanabilir.")
 
     proposal.attempts += 1
-    department = registry.get(proposal.department)
+    department = registry.get(proposal.department, include_archived=True)
     ptype = department.proposal_type(proposal.type) if department else None
     try:
         if ptype is None:
