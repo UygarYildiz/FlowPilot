@@ -7,6 +7,7 @@ from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 from sqlalchemy.orm import selectinload
 
 from flowpilot import demo
+from flowpilot.api.departments import departments_router, settings_router
 from flowpilot.api.deps import (
     SESSION_USER_KEY,
     AdminUser,
@@ -65,6 +66,8 @@ from flowpilot.core.workflow import (
 
 router = APIRouter(prefix="/api")
 router.include_router(mailboxes_router)
+router.include_router(settings_router)
+router.include_router(departments_router)
 
 TEXT_PREVIEW_CHARS = 6000
 SNIPPET_CHARS = 140
@@ -169,6 +172,7 @@ def counts(user: CurrentUser, db: Db, registry: Registry) -> CountsOut:
             key=d.key,
             name=d.name,
             description=d.description,
+            color=d.color,
             intents=[
                 IntentOut(key=i.key, label=i.label or i.key, description=i.description)
                 for i in d.intents
@@ -194,11 +198,30 @@ def counts(user: CurrentUser, db: Db, registry: Registry) -> CountsOut:
 # ---------- E-postalar ----------
 
 
-def _route_out(route: Route) -> RouteOut:
-    return RouteOut.model_validate(route, from_attributes=True)
+def _route_out(route: Route, registry: DepartmentRegistry) -> RouteOut:
+    dept = registry.get(route.department, include_archived=True)
+    return RouteOut(
+        id=route.id,
+        department=route.department,
+        department_name=registry.department_name(route.department),
+        department_archived=bool(dept is not None and dept.archived),
+        intent=route.intent,
+        intent_label=(
+            registry.intent_label(route.department, route.intent)
+            if route.intent is not None
+            else None
+        ),
+        priority=route.priority,
+        confidence=route.confidence,
+        suggested_action=route.suggested_action,
+        origin=route.origin,
+        status=route.status,
+        done_by=route.done_by,
+        done_at=route.done_at,
+    )
 
 
-def _decision_out(decision: Decision) -> DecisionOut:
+def _decision_out(decision: Decision, registry: DepartmentRegistry) -> DecisionOut:
     return DecisionOut(
         id=decision.id,
         created_at=decision.created_at,
@@ -207,7 +230,7 @@ def _decision_out(decision: Decision) -> DecisionOut:
         reasoning=decision.reasoning,
         needs_review=decision.needs_review,
         review_reason=decision.review_reason,
-        routes=[_route_out(r) for r in decision.routes],
+        routes=[_route_out(r, registry) for r in decision.routes],
     )
 
 
@@ -215,6 +238,7 @@ def _decision_out(decision: Decision) -> DecisionOut:
 def list_emails(
     user: CurrentUser,
     db: Db,
+    registry: Registry,
     view: Literal["all", "review", "approval", "department"] = "all",
     department: str | None = None,
     route_status: Literal["open", "done", "any"] = "open",
@@ -271,7 +295,8 @@ def list_emails(
             status=e.status,
             attachment_count=len(e.attachments),
             routes=[
-                _route_out(r) for r in (e.current_decision.routes if e.current_decision else [])
+                _route_out(r, registry)
+                for r in (e.current_decision.routes if e.current_decision else [])
             ],
         )
         for e in emails
@@ -347,9 +372,9 @@ def email_detail(email_id: UUID, user: CurrentUser, db: Db, registry: Registry) 
             )
             for a in email.attachments
         ],
-        current_decision=_decision_out(current) if current else None,
+        current_decision=_decision_out(current, registry) if current else None,
         previous_decisions=[
-            _decision_out(d)
+            _decision_out(d, registry)
             for d in reversed(email.decisions)
             if current is None or d.id != current.id
         ],

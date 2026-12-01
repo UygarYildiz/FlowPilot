@@ -52,6 +52,17 @@ DEPARTMENT = Department(
 )
 
 
+LOCKED_INTENTS: frozenset[str] = frozenset(
+    {
+        "new_quote",
+        "price_update",
+        "order_status_inquiry",
+        "supplier_complaint",
+        "purchase_request",
+    }
+)
+
+
 def with_agent(llm_factory: Callable[[], LLMClient]) -> Department:
     """Ajanlı Satın Alma (ADR-015). Model bileşim kökünde, ilk kullanımda kurulur."""
     from flowpilot.departments.procurement.actions import PROPOSAL_TYPES

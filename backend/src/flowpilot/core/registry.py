@@ -160,6 +160,7 @@ class DepartmentPlugin:
     agent: Agent | None = None
     proposal_types: tuple[ProposalType, ...] = field(default_factory=tuple)
     tools: tuple[Tool, ...] = field(default_factory=tuple)
+    locked_intents: frozenset[str] = field(default_factory=frozenset)
 
 
 @dataclass(frozen=True)

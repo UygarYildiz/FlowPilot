@@ -3,7 +3,7 @@
 > Her çalışma oturumunun sonunda güncellenir. Bu dosya **kısa** kalır (en fazla ~60 satır).
 > Geçmiş burada birikmez: biten işler `gunluk/` ve `CHANGELOG.md`'ye gider.
 
-**Son güncelleme:** 2026-11-30
+**Son güncelleme:** 2026-12-01
 **Aktif sürüm:** v1 — Çekirdek + Procurement ([kapsam](surumler/v1.md))
 **Aşama:** M0–M5 bitti. M5: Procurement Agent beş intent (ADR-015 `new_quote`; ADR-016 `price_update`,
 `order_status_inquiry`, `supplier_complaint`, `purchase_request`). M6 1. parça sürüyor: işleyici (ADR-017) yazıldı,
@@ -29,6 +29,13 @@ Set betikle üretilir (`scripts/make_extraction_set.py`); dev/test bölmesi yok,
 Test yarısı: Gemini %97,3 / otomatik hata %0 / inceleme %12,2 · SubQ %95,9 / %0 / %29,7 · Clef-flash %71,6 · Clef %77,0.
 150 e-posta: Gemini 4 yanlış otomatik, SubQ 0. SubQ kalibre (p 0,50–0,75 → %53 doğru); Gemini neredeyse hep ≥0,9 der.
 Denenip bırakılanlar: "belirsiz" eşiğini gevşetmek, `typed-v3` (asıl + ek departman soruları).
+
+## Kapanış planı (kullanıcı kararı 2026-12-01)
+Projeyi kısa sürede GitHub'da yayınlanabilir hâle getirip kapatmak. Bütün kod Neon'da (`gemini-4-neon-medium`); Claude
+orkestre eder, denetler, belge + commit. Sıra: (a) departmanlar 2. adım API → (b) **kurumsal tasarım dili** (arayüz "AI slop"
+görünüyor) + panel yenileme + departman ekranı → (c) tanıtım sayfası + **pilot başvuru formu** (kullanıcı onayladı; dürüst
+"pilot" dili, KVKK aydınlatma metni) → (d) GitHub hazırlığı: README, lisans (kullanıcıya sorulacak), Docker ile tek komut
+kurulum, `.env.example`, güvenlik taraması → (e) CHANGELOG `v1.0.0`. "Dene" düğmesi ve yayın (Render) sonra.
 
 ## Sıradaki adım
 Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendiliğinden çalışmalı ("mail gelince tetiklensin").
@@ -91,11 +98,15 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
    `core/departments.py`, `config_version` önbelleği, eval koddaki Atlas şablonuyla); Claude denetledi: 203 test (1 test
    düzeltildi), göç dev DB'ye uygulandı (4 departman, 17 intent; rotalar tanımlı; DB talimatı = şablon talimatı),
    `demo_snapshot.json`'a yeni 3 tablo eklendi (yapay zekâ yeniden çalıştırılmadı), commit;
-   (2) düzenleme API'si, (3) panel ekranı, (4) hazır şablonlar + "Dene". Neon modeli `gemini-4-neon-medium` (kullanıcı isteği).
+   (2) düzenleme API'si **yapıldı** (`/api/settings/company`, `/api/departments*`; kilitli intent'ler, arşiv, sıralama, üst sınırlar,
+   demo modunda açık; 211 test), (3) panel ekranı — kurumsal tasarım diliyle (`docs/TASARIM.md`, Tur A + Tur B), (4) hazır şablonlar + "Dene". Neon modeli `gemini-4-neon-medium` (kullanıcı isteği).
 7. Sonra: README/GIF (kullanıcı: sonra), CHANGELOG `v1.0.0`, yayın (Render: web + worker).
 8. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
 
 ## Açık sorular
+- **Tanıtım sayfası + pilot başvuru formu (kullanıcı onayladı, kapanış planında (c)):** demo yayınına sade bir tanıtım sayfası ve
+  "pilot programına başvur" formu (KVKK aydınlatma metni, kayıt + e-posta bildirimi); kod açık kalır. Gerçek başvuru gelirse
+  ücretli, eğitimde kullanmayan model anahtarı zorunlu.
 - **Kurulabilir sürüm (v1.1):** departman yapılandırması başladı (kullanıcı 2026-11-30); kalanlar demodan sonra: panelden kullanıcı yönetimi, tek komutla Docker kurulumu + README, gizlilik/model seçimi (ücretsiz Gemini'ye
   gerçek posta gitmesin; isteğe bağlı yerel model). Doğruluk yalnızca kurgusal veriyle ölçüldü.
 - Canlı demonun barındırılacağı yer: ADR-009 Render diyor; kullanıcı yayını gerçek posta denemesinden sonraya bıraktı.

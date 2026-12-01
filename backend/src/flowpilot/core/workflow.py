@@ -62,8 +62,15 @@ def correct_routes(
     for route in routes:
         department = registry.get(route.department)
         if department is None:
+            archived = registry.get(route.department, include_archived=True)
+            if archived is not None:
+                raise WorkflowError(f"Arşivlenmiş departmana yönlendirilemez: {archived.name}")
             raise WorkflowError(f"Bilinmeyen departman: {route.department}")
         if route.intent not in department.intent_keys():
+            archived_intent = department.find_intent(route.intent, include_archived=True)
+            if archived_intent is not None:
+                label = archived_intent.label or archived_intent.key
+                raise WorkflowError(f"Arşivlenmiş konu türüne yönlendirilemez: {label}")
             raise WorkflowError(f"{department.name} için geçersiz e-posta türü: {route.intent}")
 
     previous = email.current_decision

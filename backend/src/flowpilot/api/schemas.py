@@ -49,6 +49,7 @@ class DepartmentOut(BaseModel):
     key: str
     name: str
     description: str
+    color: str | None = None
     intents: list[IntentOut]
     open_count: int
 
@@ -63,7 +64,10 @@ class CountsOut(BaseModel):
 class RouteOut(BaseModel):
     id: UUID
     department: str
+    department_name: str = ""
+    department_archived: bool = False
     intent: str | None
+    intent_label: str | None = None
     priority: Priority
     confidence: float
     suggested_action: str
@@ -270,3 +274,82 @@ class MailboxTestOut(BaseModel):
     message_count: int | None = None
     folders: list[str] | None = None
     error: str | None = None
+
+
+# ---------- Şirket profili ve departman yönetimi (ADR-025) ----------
+
+
+class CompanyProfileOut(BaseModel):
+    name: str
+    short_name: str | None = None
+    description: str
+    internal_domains: list[str]
+    config_version: int
+    updated_at: datetime
+
+
+class CompanyProfileUpdateIn(BaseModel):
+    name: str | None = Field(default=None, max_length=80)
+    short_name: str | None = Field(default=None, max_length=40)
+    description: str | None = Field(default=None, max_length=1200)
+    internal_domains: list[str] | None = Field(default=None, max_length=10)
+
+
+class DepartmentIntentCreateIn(BaseModel):
+    key: str | None = Field(default=None, max_length=63)
+    label: str = Field(max_length=80)
+    description: str = Field(max_length=400)
+    examples: list[str] = Field(default_factory=list, max_length=5)
+
+
+class DepartmentIntentUpdateIn(BaseModel):
+    label: str | None = Field(default=None, max_length=80)
+    description: str | None = Field(default=None, max_length=400)
+    examples: list[str] | None = Field(default=None, max_length=5)
+
+
+class DepartmentIntentManageOut(BaseModel):
+    key: str
+    label: str
+    description: str
+    examples: list[str]
+    position: int
+    archived: bool
+    archived_at: datetime | None = None
+    locked: bool = False
+
+
+class DepartmentCreateIn(BaseModel):
+    key: str | None = Field(default=None, max_length=63)
+    name: str = Field(max_length=80)
+    description: str = Field(max_length=800)
+    color: str | None = Field(default=None, max_length=7)
+    intents: list[DepartmentIntentCreateIn] = Field(default_factory=list, max_length=15)
+
+
+class DepartmentUpdateIn(BaseModel):
+    name: str | None = Field(default=None, max_length=80)
+    description: str | None = Field(default=None, max_length=800)
+    color: str | None = Field(default=None, max_length=7)
+
+
+class DepartmentOrderIn(BaseModel):
+    keys: list[str] = Field(max_length=100)
+
+
+class DepartmentManageOut(BaseModel):
+    key: str
+    name: str
+    description: str
+    color: str | None = None
+    position: int
+    archived: bool
+    archived_at: datetime | None = None
+    has_agent: bool
+    intents: list[DepartmentIntentManageOut]
+    warning: str | None = None
+
+
+class DepartmentListOut(BaseModel):
+    items: list[DepartmentManageOut]
+    config_version: int

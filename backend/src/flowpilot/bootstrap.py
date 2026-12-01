@@ -58,6 +58,7 @@ def get_plugins() -> dict[str, DepartmentPlugin]:
             agent=proc.agent,
             proposal_types=proc.proposal_types,
             tools=proc.tools,
+            locked_intents=procurement.LOCKED_INTENTS,
         )
     }
 
