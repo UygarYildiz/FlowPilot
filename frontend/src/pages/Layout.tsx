@@ -1,22 +1,34 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import {
+  AlertCircle,
+  Building2,
+  CheckCircle2,
+  Inbox as InboxIcon,
+  LogOut,
+  Mail,
+  ScrollText,
+} from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 import { Navigate, NavLink, Outlet, useNavigate } from 'react-router'
 import DemoResetControl from '../components/DemoResetControl'
+import { Alert } from '../components/ui'
 import { api, ApiError, type DemoResetResult } from '../lib/api'
-import { keys, useCounts, useMe } from '../lib/hooks'
-import { demoResetSuccessText, deptColor, MAILBOX_TEXT } from '../lib/text'
+import { keys, useCompanyProfile, useCounts, useMe } from '../lib/hooks'
+import { demoResetSuccessText, deptDotColor, MAILBOX_TEXT, NAV_TEXT } from '../lib/text'
 
 function NavItem({
   to,
   label,
+  icon,
   count,
-  mark,
+  dotColor,
   attention,
 }: {
   to: string
   label: string
+  icon?: ReactNode
   count?: number
-  mark?: string
+  dotColor?: string
   attention?: boolean
 }) {
   return (
@@ -24,17 +36,28 @@ function NavItem({
       to={to}
       end
       className={({ isActive }) =>
-        `flex items-center gap-2.5 rounded-md px-3 py-2 ${
-          isActive ? 'bg-white text-ink font-semibold shadow-[inset_3px_0_0_var(--color-ink)]' : 'text-ink/80 hover:bg-white/60'
+        `flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] transition-colors ${
+          isActive
+            ? 'bg-accent-soft text-accent font-medium'
+            : 'text-text-muted hover:bg-surface-subtle hover:text-text'
         }`
       }
     >
-      {mark && <span className="size-2.5 rounded-sm shrink-0" style={{ background: mark }} aria-hidden />}
-      <span className="flex-1">{label}</span>
+      {icon && <span className="shrink-0 opacity-85" aria-hidden>{icon}</span>}
+      {dotColor && (
+        <span
+          className="size-2 rounded-full shrink-0"
+          style={{ backgroundColor: dotColor }}
+          aria-hidden
+        />
+      )}
+      <span className="flex-1 truncate">{label}</span>
       {count !== undefined && count > 0 && (
         <span
-          className={`num text-xs font-bold rounded px-1.5 py-0.5 ${
-            attention ? 'bg-signal text-ink' : 'text-steel'
+          className={`num text-[11px] font-medium rounded px-1.5 py-0.5 leading-none ${
+            attention
+              ? 'border border-warning/30 bg-warning-soft text-warning'
+              : 'text-text-subtle'
           }`}
         >
           {count}
@@ -47,6 +70,8 @@ function NavItem({
 export default function Layout() {
   const me = useMe()
   const counts = useCounts()
+  const isAdmin = me.data?.role === 'admin'
+  const company = useCompanyProfile(Boolean(isAdmin))
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [resetNotice, setResetNotice] = useState<string | null>(null)
@@ -58,12 +83,12 @@ export default function Layout() {
     },
   })
 
-  if (me.isPending) return <p className="p-8 text-steel">Yükleniyor…</p>
+  if (me.isPending) return <p className="p-8 text-[13px] text-text-muted">Yükleniyor…</p>
   if (me.error instanceof ApiError && me.error.status === 401) return <Navigate to="/giris" replace />
-  if (me.isError) return <p className="p-8 text-danger">Panel açılamadı: {me.error.message}</p>
+  if (me.isError) return <p className="p-8 text-[13px] text-danger">Panel açılamadı: {me.error.message}</p>
 
   const user = me.data
-  const isAdmin = user.role === 'admin'
+  const companyName = isAdmin && company.data?.name ? company.data.name : null
 
   const handleDemoReset = (result: DemoResetResult) => {
     queryClient.clear()
@@ -73,60 +98,106 @@ export default function Layout() {
   }
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[15rem_1fr]">
-      <aside className="border-b lg:border-b-0 lg:border-r border-rule px-3 py-5 lg:min-h-screen flex flex-col gap-6">
-        <p className="wide font-extrabold text-lg px-3">FlowPilot</p>
-        <nav className="flex flex-col gap-0.5" aria-label="Gelen kutuları">
-          <NavItem to="/" label="Tüm e-postalar" count={counts.data?.all} />
-          <NavItem to="/onay" label="Onay bekleyenler" count={counts.data?.awaiting_approval} attention />
+    <div className="min-h-screen bg-bg lg:grid lg:grid-cols-[15rem_1fr]">
+      <aside className="border-b lg:border-b-0 lg:border-r border-border bg-surface px-3 py-4 lg:min-h-screen flex flex-col gap-5">
+        <div className="px-2">
+          <p className="text-[15px] font-semibold tracking-[-0.01em] text-text">FlowPilot</p>
+          {companyName && (
+            <p className="mt-0.5 text-[12px] text-text-subtle truncate" title={companyName}>
+              {companyName}
+            </p>
+          )}
+        </div>
+
+        <nav className="flex flex-col gap-0.5" aria-label={NAV_TEXT.inboxesGroup}>
+          <p className="px-2 pb-1 text-[11px] font-medium uppercase tracking-wider text-text-subtle">
+            {NAV_TEXT.inboxesGroup}
+          </p>
+          <NavItem
+            to="/"
+            label={NAV_TEXT.allEmails}
+            icon={<InboxIcon className="size-4" strokeWidth={1.75} />}
+            count={counts.data?.all}
+          />
+          <NavItem
+            to="/onay"
+            label={NAV_TEXT.awaitingApproval}
+            icon={<CheckCircle2 className="size-4" strokeWidth={1.75} />}
+            count={counts.data?.awaiting_approval}
+            attention
+          />
           {isAdmin && (
             <NavItem
               to="/inceleme"
-              label="İnsan baksın"
+              label={NAV_TEXT.needsReview}
+              icon={<AlertCircle className="size-4" strokeWidth={1.75} />}
               count={counts.data?.needs_review}
               attention
             />
           )}
-          {isAdmin && <NavItem to="/denetim" label="Denetim kaydı" />}
-          {isAdmin && !user.demo_mode && (
-            <NavItem to="/ayarlar/posta-kutulari" label={MAILBOX_TEXT.navLabel} />
-          )}
         </nav>
-        <nav className="flex flex-col gap-0.5" aria-label="Departmanlar">
-          <p className="px-3 pb-1 text-sm text-steel">Departmanlar</p>
+
+        <nav className="flex flex-col gap-0.5" aria-label={NAV_TEXT.departmentsGroup}>
+          <p className="px-2 pb-1 text-[11px] font-medium uppercase tracking-wider text-text-subtle">
+            {NAV_TEXT.departmentsGroup}
+          </p>
           {counts.data?.departments.map((d) => (
             <NavItem
               key={d.key}
               to={`/departman/${d.key}`}
               label={d.name}
               count={d.open_count}
-              mark={deptColor(d.key)}
+              dotColor={deptDotColor(d.key, d.color)}
             />
           ))}
         </nav>
-        <div className="mt-auto px-3 text-sm">
-          <p className="font-semibold">{user.name}</p>
-          <p className="text-steel break-all">{user.email}</p>
+
+        {isAdmin && (
+          <nav className="flex flex-col gap-0.5" aria-label={NAV_TEXT.adminGroup}>
+            <p className="px-2 pb-1 text-[11px] font-medium uppercase tracking-wider text-text-subtle">
+              {NAV_TEXT.adminGroup}
+            </p>
+            <NavItem
+              to="/denetim"
+              label={NAV_TEXT.auditLog}
+              icon={<ScrollText className="size-4" strokeWidth={1.75} />}
+            />
+            <NavItem
+              to="/ayarlar/departmanlar"
+              label={NAV_TEXT.departmentsSettings}
+              icon={<Building2 className="size-4" strokeWidth={1.75} />}
+            />
+            {!user.demo_mode && (
+              <NavItem
+                to="/ayarlar/posta-kutulari"
+                label={MAILBOX_TEXT.navLabel}
+                icon={<Mail className="size-4" strokeWidth={1.75} />}
+              />
+            )}
+          </nav>
+        )}
+
+        <div className="mt-auto border-t border-border pt-3 px-2 text-[12px]">
+          <p className="font-medium text-text truncate">{user.name}</p>
+          <p className="text-text-subtle break-all">{user.email}</p>
           {user.demo_mode && isAdmin && <DemoResetControl onSuccess={handleDemoReset} />}
-          <button className="mt-2 underline text-steel hover:text-ink cursor-pointer" onClick={() => logout.mutate()}>
-            Çıkış yap
+          <button
+            type="button"
+            className="mt-2.5 inline-flex items-center gap-1.5 text-[12px] font-medium text-text-muted hover:text-text cursor-pointer"
+            onClick={() => logout.mutate()}
+          >
+            <LogOut className="size-3.5" strokeWidth={1.75} aria-hidden />
+            {NAV_TEXT.logout}
           </button>
         </div>
       </aside>
+
       <main className="min-w-0">
         {resetNotice && (
-          <div
-            role="status"
-            className="mx-5 lg:mx-10 mt-6 flex items-center justify-between gap-4 rounded-md border border-ok bg-panel px-4 py-2.5 text-sm text-ok"
-          >
-            <span>{resetNotice}</span>
-            <button
-              type="button"
-              className="underline text-steel hover:text-ink cursor-pointer shrink-0"
-              onClick={() => setResetNotice(null)}
-            >
-              Kapat
-            </button>
+          <div className="mx-5 lg:mx-8 mt-5">
+            <Alert tone="success" onClose={() => setResetNotice(null)}>
+              {resetNotice}
+            </Alert>
           </div>
         )}
         <Outlet />

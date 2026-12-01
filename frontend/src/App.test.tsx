@@ -486,7 +486,7 @@ test('giriş sayfası demo_accounts açıkken demo hesaplarını gösterir', asy
     '/api/auth/config': { status: 200, body: { demo_mode: true, demo_accounts: true } },
   })
   renderAt('/giris')
-  expect(await screen.findByText('Demo hesapla dene')).toBeDefined()
+  expect(await screen.findByText('Demo hesapları')).toBeDefined()
   fireEvent.click(screen.getByRole('button', { name: /Yönetici/ }))
   const emailInput = screen.getByLabelText('E-posta') as HTMLInputElement
   expect(emailInput.value).toBe('yonetici@atlas-endustri.example')
@@ -499,7 +499,7 @@ test('giriş sayfası demo_accounts kapalıyken veya istek başarısızsa demo h
   renderAt('/giris')
   expect(await screen.findByRole('heading', { name: 'Giriş yap' })).toBeDefined()
   await waitFor(() => {
-    expect(screen.queryByText('Demo hesapla dene')).toBeNull()
+    expect(screen.queryByText('Demo hesapları')).toBeNull()
   })
 
   cleanup()
@@ -508,5 +508,5 @@ test('giriş sayfası demo_accounts kapalıyken veya istek başarısızsa demo h
   })
   renderAt('/giris')
   expect(await screen.findByRole('heading', { name: 'Giriş yap' })).toBeDefined()
-  expect(screen.queryByText('Demo hesapla dene')).toBeNull()
+  expect(screen.queryByText('Demo hesapları')).toBeNull()
 })

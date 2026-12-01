@@ -10,6 +10,8 @@ export const keys = {
   audit: ['audit'] as const,
   mailboxes: ['mailboxes'] as const,
   mailboxPresets: ['mailboxPresets'] as const,
+  companyProfile: ['companyProfile'] as const,
+  departments: ['departments'] as const,
 }
 
 export function useMe() {
@@ -18,4 +20,13 @@ export function useMe() {
 
 export function useCounts() {
   return useQuery({ queryKey: keys.counts, queryFn: api.counts })
+}
+
+export function useCompanyProfile(enabled = true) {
+  return useQuery({
+    queryKey: keys.companyProfile,
+    queryFn: api.companyProfile,
+    enabled,
+    retry: false,
+  })
 }

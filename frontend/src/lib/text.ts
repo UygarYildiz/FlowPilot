@@ -40,6 +40,16 @@ const actionLabel: Record<string, string> = {
   'mailbox.updated': 'Posta kutusu güncellendi',
   'mailbox.deleted': 'Posta kutusu silindi',
   'mailbox.tested': 'Posta kutusu bağlantısı sınandı',
+  'company.updated': 'Şirket profili güncellendi',
+  'department.created': 'Departman oluşturuldu',
+  'department.updated': 'Departman güncellendi',
+  'department.archived': 'Departman arşivlendi',
+  'department.restored': 'Departman geri açıldı',
+  'department.reordered': 'Departman sırası güncellendi',
+  'intent.created': 'Konu türü eklendi',
+  'intent.updated': 'Konu türü güncellendi',
+  'intent.archived': 'Konu türü arşivlendi',
+  'intent.restored': 'Konu türü geri açıldı',
 }
 
 export const proposalStatusLabel: Record<ProposalStatus, string> = {
@@ -139,6 +149,125 @@ export const MAILBOX_TEXT = {
   testConnectedNoCount: 'Bağlandı.',
   testConnected: (folder: string, count: number) => `Bağlandı: ${folder}'ta ${count} e-posta`,
 } as const
+
+export const NAV_TEXT = {
+  inboxesGroup: 'Gelen kutuları',
+  departmentsGroup: 'Departmanlar',
+  adminGroup: 'Yönetim',
+  allEmails: 'Tüm e-postalar',
+  awaitingApproval: 'Onay bekleyenler',
+  needsReview: 'İnceleme bekleyenler',
+  auditLog: 'Denetim kaydı',
+  departmentsSettings: 'Departmanlar',
+  logout: 'Çıkış yap',
+} as const
+
+export const LOGIN_TEXT = {
+  productSubtitle: 'Kurumsal E-posta Yönlendirme',
+  heading: 'Giriş yap',
+  emailLabel: 'E-posta',
+  passwordLabel: 'Şifre',
+  submit: 'Giriş yap',
+  submitting: 'Giriş yapılıyor…',
+  demoHeading: 'Demo hesapları',
+} as const
+
+export const DEPARTMENTS_TEXT = {
+  pageTitle: 'Departmanlar ve şirket profili',
+  pageSubtitle: 'Yapay zekâ yönlendirme kurallarını, departmanları ve konu türlerini yönetin.',
+  forbidden: 'Bu sayfa yalnızca yöneticilere açıktır.',
+  loading: 'Yapılandırma yükleniyor…',
+  companyHeading: 'Şirket profili',
+  companySubtitle: 'Yapay zekâ, e-posta gönderenlerini ve yönlendirmeyi bu bilgilere göre değerlendirir.',
+  companyNameLabel: 'Şirket adı',
+  companyShortNameLabel: 'Kısa ad (isteğe bağlı)',
+  companyShortNameHint: 'Talimatlarda kullanılacak kısa ad; boş bırakılırsa şirket adı kullanılır.',
+  companyDescLabel: 'Şirket açıklaması',
+  companyDescHint: 'Şirketin faaliyet alanını, sattığı ve satın aldığı ürün/hizmetleri özetleyin.',
+  companyDomainsLabel: 'İç e-posta alan adları',
+  companyDomainsHint: 'Virgül veya satır sonuyla ayırın (en fazla 10 alan adı, ör. sirketiniz.com).',
+  companySaved: 'Şirket profili kaydedildi.',
+  departmentsHeading: 'Departmanlar',
+  addDepartmentButton: 'Yeni departman',
+  addDepartmentHeading: 'Yeni departman oluştur',
+  editDepartmentHeading: 'Departmanı düzenle',
+  deptNameLabel: 'Departman adı',
+  deptKeyLabel: 'Anahtar (isteğe bağlı)',
+  deptKeyHint: 'Boş bırakılırsa addan otomatik üretilir; oluşturulduktan sonra değiştirilemez.',
+  deptDescLabel: 'Departman açıklaması',
+  deptDescHint: 'Yapay zekâ yönlendirmeyi bu açıklamaya göre yapar (20–800 karakter).',
+  deptColorLabel: 'İşaret rengi (isteğe bağlı)',
+  deptColorHint: '#RRGGBB biçiminde (ör. #0f766e); boş bırakılırsa otomatik atanır.',
+  firstIntentHeading: 'İlk konu türü',
+  intentLabelField: 'Konu türü adı',
+  intentKeyField: 'Anahtar (isteğe bağlı)',
+  intentDescField: 'Konu türü açıklaması',
+  intentDescHint: 'Yapay zekâ e-postayı bu açıklamaya göre sınıflandırır (20–400 karakter).',
+  intentExamplesField: 'Örnek cümleler (isteğe bağlı)',
+  intentExamplesHint: 'Her satıra bir örnek yazın (en fazla 5 örnek, her biri en fazla 300 karakter).',
+  addIntentButton: 'Konu türü ekle',
+  editIntentHeading: 'Konu türünü düzenle',
+  saveButton: 'Kaydet',
+  savingButton: 'Kaydediliyor…',
+  createButton: 'Oluştur',
+  creatingButton: 'Oluşturuluyor…',
+  cancelButton: 'Vazgeç',
+  editButton: 'Düzenle',
+  archiveButton: 'Arşivle',
+  restoreButton: 'Geri aç',
+  moveUpLabel: 'Yukarı taşı',
+  moveDownLabel: 'Aşağı taşı',
+  agentBadge: 'Otomatik ajan',
+  archivedBadge: 'Arşivli',
+  lockedBadge: 'Ajan kilitli',
+  lockedTooltip: 'Bu konu türü departman ajanına bağlı olduğu için arşivlenemez; açıklama ve örnekleri düzenlenebilir.',
+  showArchivedToggle: 'Arşivlileri göster',
+  archiveDeptTitle: 'Departmanı arşivle',
+  archiveDeptBody: 'Arşivlenen departman yeni e-posta sınıflandırmasına girmez. Geçmiş kayıtlarda adı korunur.',
+  archiveDeptAgentWarning:
+    'Bu departmana bağlı otomatik ajan devre dışı kalır; yeni e-postalarda öneri üretmez. Departmanı geri açtığınızda ajan yeniden etkinleşir.',
+  archiveIntentTitle: 'Konu türünü arşivle',
+  archiveIntentBody: 'Arşivlenen konu türü yeni sınıflandırmada seçilmez. Geçmiş kayıtlarda etiketi korunur.',
+  deptCreated: 'Departman oluşturuldu.',
+  deptUpdated: 'Departman güncellendi.',
+  deptArchived: 'Departman arşivlendi.',
+  deptRestored: 'Departman geri açıldı.',
+  intentCreated: 'Konu türü eklendi.',
+  intentUpdated: 'Konu türü güncellendi.',
+  intentArchived: 'Konu türü arşivlendi.',
+  intentRestored: 'Konu türü geri açıldı.',
+  emptyDepartments: 'Henüz etkin departman bulunmuyor.',
+} as const
+
+const MUTED_DEPT_PALETTE = [
+  '#0f766e',
+  '#3730a3',
+  '#9d174d',
+  '#166534',
+  '#9a3412',
+  '#475569',
+  '#0369a1',
+  '#6d28d9',
+]
+
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
+
+export function deptDotColor(key: string, color?: string | null): string {
+  if (color && HEX_COLOR_RE.test(color.trim())) return color.trim().toLowerCase()
+  if (key === UNKNOWN) return '#64748b'
+  const known: Record<string, string> = {
+    procurement: '#0f766e',
+    finance: '#3730a3',
+    sales_orders: '#9d174d',
+    logistics: '#166534',
+  }
+  if (known[key]) return known[key]
+  let hash = 0
+  for (let i = 0; i < key.length; i += 1) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0
+  }
+  return MUTED_DEPT_PALETTE[hash % MUTED_DEPT_PALETTE.length]
+}
 
 export const UNKNOWN = 'unknown'
 

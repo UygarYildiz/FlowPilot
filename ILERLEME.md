@@ -226,6 +226,9 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
 0. **Kapanış planı (senin kararın, 1 Aralık):** projeyi kısa sürede GitHub'da yayınlanabilir hâle getirip kapatıyoruz.
    Sırayla: departman düzenleme (Neon yazıyor) → daha kurumsal bir görünüm → tanıtım sayfası ve "Pilot programına başvur"
    formu → kurulum anlatımı (README, tek komutla kurulum) → sürüm notu. Kodu Neon yazıyor, ben denetliyorum.
+   **Şu an:** departman düzenlemenin arka tarafı bitti. Arayüzün yeni, daha kurumsal tasarımı onaylandı (sade yazı, nötr
+   renkler, tablo düzeni, resmî dil); İlk tur bitti: menü, giriş ekranı ve yeni "Departmanlar" ekranı yeni
+   tasarımda ("Yönetim → Departmanlar"dan departman ve konu türü ekleyip düzenleyebilirsin). İkinci turda diğer ekranlar.
 1. **Yapıldı:** ayar dosyasındaki kutun panele taşındı; artık "Posta kutuları"nda yanındaki Etkin/Kapalı anahtarıyla
    bağlantıyı kesip açabilirsin. Seninle birlikte denedik: kapatınca sistem 2 saniyede kutuyu bıraktı, açınca 30 saniye
    içinde yeniden bağlandı. Şu an etkin ve Gmail'e bağlı.

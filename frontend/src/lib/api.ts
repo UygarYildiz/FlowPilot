@@ -38,6 +38,7 @@ export interface Department {
   key: string
   name: string
   description: string
+  color?: string | null
   intents: Intent[]
   open_count: number
 }
@@ -52,7 +53,10 @@ export interface Counts {
 export interface Route {
   id: string
   department: string
+  department_name?: string
+  department_archived?: boolean
   intent: string | null
+  intent_label?: string | null
   priority: Priority
   confidence: number
   suggested_action: string
@@ -211,6 +215,78 @@ export interface MailboxTestResult {
   error: string | null
 }
 
+export interface CompanyProfile {
+  name: string
+  short_name: string | null
+  description: string
+  internal_domains: string[]
+  config_version: number
+  updated_at: string
+}
+
+export interface CompanyProfileUpdateInput {
+  name?: string
+  short_name?: string | null
+  description?: string
+  internal_domains?: string[]
+}
+
+export interface DepartmentIntentManage {
+  key: string
+  label: string
+  description: string
+  examples: string[]
+  position: number
+  archived: boolean
+  archived_at: string | null
+  locked: boolean
+}
+
+export interface DepartmentManage {
+  key: string
+  name: string
+  description: string
+  color: string | null
+  position: number
+  archived: boolean
+  archived_at: string | null
+  has_agent: boolean
+  intents: DepartmentIntentManage[]
+  warning: string | null
+}
+
+export interface DepartmentListResponse {
+  items: DepartmentManage[]
+  config_version: number
+}
+
+export interface DepartmentIntentCreateInput {
+  key?: string | null
+  label: string
+  description: string
+  examples?: string[]
+}
+
+export interface DepartmentIntentUpdateInput {
+  label?: string
+  description?: string
+  examples?: string[]
+}
+
+export interface DepartmentCreateInput {
+  key?: string | null
+  name: string
+  description: string
+  color?: string | null
+  intents: DepartmentIntentCreateInput[]
+}
+
+export interface DepartmentUpdateInput {
+  name?: string
+  description?: string
+  color?: string | null
+}
+
 export interface EmailDetail {
   id: string
   message_id: string
@@ -263,7 +339,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     let message = `İstek başarısız oldu (${response.status}).`
     try {
       const body = await response.json()
-      if (typeof body.detail === 'string') message = body.detail
+      if (typeof body.detail === 'string') {
+        message = body.detail
+      } else if (Array.isArray(body.detail) && body.detail[0]?.msg) {
+        message = String(body.detail[0].msg)
+      }
     } catch {
       // gövde JSON değil; varsayılan mesaj kalır
     }
@@ -278,6 +358,9 @@ const post = <T>(path: string, body: unknown) =>
 
 const patch = <T>(path: string, body: unknown) =>
   request<T>(path, { method: 'PATCH', body: JSON.stringify(body) })
+
+const put = <T>(path: string, body: unknown) =>
+  request<T>(path, { method: 'PUT', body: JSON.stringify(body) })
 
 export const api = {
   authConfig: () => request<AuthConfig>('/api/auth/config'),
@@ -317,4 +400,33 @@ export const api = {
   updateMailbox: (id: string, body: MailboxUpdateInput) => patch<Mailbox>(`/api/mailboxes/${id}`, body),
   deleteMailbox: (id: string) => request<void>(`/api/mailboxes/${id}`, { method: 'DELETE' }),
   testMailbox: (body: MailboxTestInput) => post<MailboxTestResult>('/api/mailboxes/test', body),
+  companyProfile: () => request<CompanyProfile>('/api/settings/company'),
+  updateCompanyProfile: (body: CompanyProfileUpdateInput) =>
+    patch<CompanyProfile>('/api/settings/company', body),
+  departments: () => request<DepartmentListResponse>('/api/departments'),
+  createDepartment: (body: DepartmentCreateInput) => post<DepartmentManage>('/api/departments', body),
+  updateDepartment: (key: string, body: DepartmentUpdateInput) =>
+    patch<DepartmentManage>(`/api/departments/${encodeURIComponent(key)}`, body),
+  archiveDepartment: (key: string) =>
+    post<DepartmentManage>(`/api/departments/${encodeURIComponent(key)}/archive`, {}),
+  restoreDepartment: (key: string) =>
+    post<DepartmentManage>(`/api/departments/${encodeURIComponent(key)}/restore`, {}),
+  reorderDepartments: (keys: string[]) => put<DepartmentListResponse>('/api/departments/order', { keys }),
+  createIntent: (deptKey: string, body: DepartmentIntentCreateInput) =>
+    post<DepartmentIntentManage>(`/api/departments/${encodeURIComponent(deptKey)}/intents`, body),
+  updateIntent: (deptKey: string, ikey: string, body: DepartmentIntentUpdateInput) =>
+    patch<DepartmentIntentManage>(
+      `/api/departments/${encodeURIComponent(deptKey)}/intents/${encodeURIComponent(ikey)}`,
+      body,
+    ),
+  archiveIntent: (deptKey: string, ikey: string) =>
+    post<DepartmentIntentManage>(
+      `/api/departments/${encodeURIComponent(deptKey)}/intents/${encodeURIComponent(ikey)}/archive`,
+      {},
+    ),
+  restoreIntent: (deptKey: string, ikey: string) =>
+    post<DepartmentIntentManage>(
+      `/api/departments/${encodeURIComponent(deptKey)}/intents/${encodeURIComponent(ikey)}/restore`,
+      {},
+    ),
 }

@@ -99,11 +99,15 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
    düzeltildi), göç dev DB'ye uygulandı (4 departman, 17 intent; rotalar tanımlı; DB talimatı = şablon talimatı),
    `demo_snapshot.json`'a yeni 3 tablo eklendi (yapay zekâ yeniden çalıştırılmadı), commit;
    (2) düzenleme API'si **yapıldı** (`/api/settings/company`, `/api/departments*`; kilitli intent'ler, arşiv, sıralama, üst sınırlar,
-   demo modunda açık; 211 test), (3) panel ekranı — kurumsal tasarım diliyle (`docs/TASARIM.md`, Tur A + Tur B), (4) hazır şablonlar + "Dene". Neon modeli `gemini-4-neon-medium` (kullanıcı isteği).
+   demo modunda açık; 211 test), (3) panel ekranı — kurumsal tasarım diliyle (`docs/TASARIM.md`): **Tur A yapıldı** (tasarım temeli, menü, giriş, `/ayarlar/departmanlar`;
+   Inter uygulama içinden, `lucide-react`; 23 panel testi; tarayıcıda denendi), Tur B (mevcut ekranlar) Neon'da, (4) hazır şablonlar + "Dene". Neon modeli `gemini-4-neon-medium` (kullanıcı isteği).
 7. Sonra: README/GIF (kullanıcı: sonra), CHANGELOG `v1.0.0`, yayın (Render: web + worker).
 8. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
 
 ## Açık sorular
+- **Kişisel Gmail INBOX izleniyor (kullanıcı kararı 2026-12-01: açık kalsın):** "Genel" kutusu tüm gelen kutusunu izliyor; yeni
+  kişisel e-postalar SubQ'ya gidiyor (Gemini'ye değil; hiçbir departmana uymayan → inceleme). Etiketle sınırlama önerildi.
+  Dev DB'deki gerçek e-postalar (5 + Instagram) silinmedi; silme kullanıcı onayı ister.
 - **Tanıtım sayfası + pilot başvuru formu (kullanıcı onayladı, kapanış planında (c)):** demo yayınına sade bir tanıtım sayfası ve
   "pilot programına başvur" formu (KVKK aydınlatma metni, kayıt + e-posta bildirimi); kod açık kalır. Gerçek başvuru gelirse
   ücretli, eğitimde kullanmayan model anahtarı zorunlu.

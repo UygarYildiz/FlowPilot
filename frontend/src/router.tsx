@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import type { RouteObject } from 'react-router'
 import AuditLog from './pages/AuditLog'
+import Departments from './pages/Departments'
 import EmailPage from './pages/EmailPage'
 import Inbox from './pages/Inbox'
 import Layout from './pages/Layout'
@@ -16,6 +17,7 @@ export const routes: RouteObject[] = [
       { path: 'inceleme', element: <Inbox mode="review" /> },
       { path: 'onay', element: <Inbox mode="approval" /> },
       { path: 'denetim', element: <AuditLog /> },
+      { path: 'ayarlar/departmanlar', element: <Departments /> },
       { path: 'ayarlar/posta-kutulari', element: <Mailboxes /> },
       { path: 'departman/:key', element: <Inbox mode="department" /> },
       { path: 'eposta/:id', element: <EmailPage /> },
