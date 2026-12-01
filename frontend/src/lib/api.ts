@@ -548,4 +548,178 @@ export const api = {
     patch<PilotApplication>(`/api/pilot-applications/${encodeURIComponent(id)}`, { status }),
   deletePilotApplication: (id: string) =>
     request<void>(`/api/pilot-applications/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  procurementQuotes: (q: string, offset: number, limit = 25) => {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+    if (q) params.set('q', q)
+    return request<PagedRecords<QuoteRecord>>(`/api/procurement/quotes?${params}`)
+  },
+  procurementPurchaseDrafts: (q: string, offset: number, limit = 25) => {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+    if (q) params.set('q', q)
+    return request<PagedRecords<PurchaseDraftRecord>>(`/api/procurement/purchase-drafts?${params}`)
+  },
+  procurementPurchaseRequests: (q: string, offset: number, limit = 25) => {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+    if (q) params.set('q', q)
+    return request<PagedRecords<PurchaseRequestRecord>>(
+      `/api/procurement/purchase-requests?${params}`,
+    )
+  },
+  procurementSupplierPrices: (q: string, offset: number, limit = 25) => {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+    if (q) params.set('q', q)
+    return request<PagedRecords<SupplierPriceRecord>>(`/api/procurement/supplier-prices?${params}`)
+  },
+  procurementReplies: (q: string, offset: number, limit = 25) => {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+    if (q) params.set('q', q)
+    return request<PagedRecords<ReplyRecord>>(`/api/procurement/replies?${params}`)
+  },
+  procurementCsvUrl: (tab: 'quotes' | 'purchase-drafts' | 'purchase-requests', q: string) => {
+    const params = new URLSearchParams({ format: 'csv' })
+    if (q) params.set('q', q)
+    return `/api/procurement/${tab}?${params}`
+  },
+}
+
+export interface PagedRecords<T> {
+  items: T[]
+  total: number
+  limit: number
+  offset: number
+}
+
+export interface QuoteLineRecord {
+  id: string
+  position: number
+  product_code: string | null
+  description: string
+  quantity: string | null
+  unit: string | null
+  unit_price: string | null
+  line_total: string | null
+  lead_time_days: number | null
+}
+
+export interface QuoteRecord {
+  id: string
+  supplier_name: string
+  quote_no: string | null
+  request_no: string | null
+  currency: string | null
+  valid_until: string | null
+  subtotal: string | null
+  vat: string | null
+  total: string | null
+  source_filename: string | null
+  issues: Array<{ severity?: string; field?: string; message?: string }>
+  lines: QuoteLineRecord[]
+  source_email_id: string | null
+  source_email_subject: string | null
+  source_email_from: string | null
+  approved_by: string | null
+  approved_at: string | null
+  created_at: string
+}
+
+export interface PurchaseDraftRecord {
+  id: string
+  request_no: string
+  currency: string
+  total: string
+  selected_suppliers: string[]
+  lines: Array<{
+    product_code?: string | null
+    description?: string
+    supplier?: string
+    quote_no?: string | null
+    quantity?: string | number | null
+    unit?: string | null
+    unit_price?: string | number | null
+    currency?: string | null
+    line_total?: string | number | null
+    line_total_try?: string | number | null
+    lead_time_days?: number | null
+    chosen?: {
+      supplier?: string
+      quote_no?: string | null
+      currency?: string
+      unit_price?: string | number | null
+      unit_price_try?: string | number | null
+      lead_time_days?: number | null
+    }
+  }>
+  reasoning: string
+  source_email_id: string | null
+  source_email_subject: string | null
+  source_email_from: string | null
+  approved_by: string | null
+  approved_at: string | null
+  created_at: string
+}
+
+export interface PurchaseRequestRecord {
+  id: string
+  request_no: string
+  requester: string | null
+  department: string | null
+  cost_center: string | null
+  needed_by: string | null
+  reason: string
+  items: Array<{
+    description?: string
+    quantity?: string | number | null
+    unit?: string | null
+    notes?: string | null
+  }>
+  issues: Array<{ severity?: string; field?: string; message?: string }>
+  source_email_id: string | null
+  source_email_subject: string | null
+  source_email_from: string | null
+  approved_by: string | null
+  approved_at: string | null
+  created_at: string
+}
+
+export interface SupplierPriceRecord {
+  id: string
+  supplier_name: string
+  product_code: string
+  description: string
+  unit: string | null
+  price: string
+  currency: string
+  valid_from: string | null
+  source_email_id: string | null
+  source_email_subject: string | null
+  source_email_from: string | null
+  approved_by: string | null
+  approved_at: string | null
+  created_at: string
+}
+
+export interface ReplyOutboundRecord {
+  id: string
+  status: OutboundStatus
+  mode: OutboundMode
+  actual_recipients: string[]
+  attempts: number
+  last_error: string | null
+  sent_at: string | null
+}
+
+export interface ReplyRecord {
+  id: string
+  kind: string
+  to_addr: string
+  subject: string
+  body: string
+  priority: string
+  source_email_id: string | null
+  source_email_subject: string | null
+  source_email_from: string | null
+  approved_by: string | null
+  approved_at: string | null
+  created_at: string
+  outbound: ReplyOutboundRecord | null
 }

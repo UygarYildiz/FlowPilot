@@ -16,7 +16,12 @@ from functools import lru_cache
 from sqlalchemy.orm import Session
 
 from flowpilot.core.departments import RegistryCache
-from flowpilot.core.registry import CompanyProfile, DepartmentPlugin, DepartmentRegistry
+from flowpilot.core.registry import (
+    CompanyProfile,
+    DepartmentPlugin,
+    DepartmentRegistry,
+    PluginApiDeps,
+)
 from flowpilot.departments import finance, logistics, procurement, sales_orders
 from flowpilot.llm import LLMClient
 
@@ -59,8 +64,18 @@ def get_plugins() -> dict[str, DepartmentPlugin]:
             proposal_types=proc.proposal_types,
             tools=proc.tools,
             locked_intents=procurement.LOCKED_INTENTS,
+            router_factory=procurement.build_router,
         )
     }
+
+
+def get_plugin_routers(deps: PluginApiDeps) -> list[object]:
+    """Kendi HTTP yönlendiricisini bildiren departman eklentilerinin yönlendiricilerini döner."""
+    routers: list[object] = []
+    for plugin in get_plugins().values():
+        if plugin.router_factory is not None:
+            routers.append(plugin.router_factory(deps))
+    return routers
 
 
 @lru_cache

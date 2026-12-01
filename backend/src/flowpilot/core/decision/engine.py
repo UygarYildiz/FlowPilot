@@ -234,4 +234,9 @@ def decide(
             "errors": result.errors,
         },
     )
+    if email.status is EmailStatus.ROUTED and decision.routes:
+        from flowpilot.config import get_settings
+        from flowpilot.core.webhooks import enqueue_email_routed
+
+        enqueue_email_routed(session, email, list(decision.routes), settings=get_settings())
     return decision

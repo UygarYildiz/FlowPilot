@@ -124,6 +124,10 @@ def correct_routes(
             "reason": reason.strip(),
         },
     )
+    from flowpilot.config import get_settings
+    from flowpilot.core.webhooks import enqueue_email_routed
+
+    enqueue_email_routed(session, email, list(decision.routes), settings=get_settings())
     return decision
 
 

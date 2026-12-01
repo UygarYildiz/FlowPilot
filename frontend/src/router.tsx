@@ -9,6 +9,7 @@ import Layout from './pages/Layout'
 import Login from './pages/Login'
 import Mailboxes from './pages/Mailboxes'
 import PilotApplications from './pages/PilotApplications'
+import ProcurementRecords from './pages/ProcurementRecords'
 
 export const routes: RouteObject[] = [
   { path: '/giris', element: <Login /> },
@@ -23,6 +24,7 @@ export const routes: RouteObject[] = [
       { path: 'ayarlar/departmanlar', element: <Departments /> },
       { path: 'ayarlar/pilot-basvurulari', element: <PilotApplications /> },
       { path: 'ayarlar/posta-kutulari', element: <Mailboxes /> },
+      { path: 'departman/procurement/kayitlar', element: <ProcurementRecords /> },
       { path: 'departman/:key', element: <Inbox mode="department" /> },
       { path: 'eposta/:id', element: <EmailPage /> },
     ],

@@ -244,6 +244,8 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
    güncel hâli gösteriliyor. Gönderim de hazır: onaylanan yanıt artık gerçekten
    e-posta olarak gidebiliyor. Varsayılan olarak kapalı; "test" kipinde bütün e-postalar senin belirlediğin adrese gidiyor,
    "canlı" kipte gerçek alıcıya. Demoda hep kapalı. Sahte bir posta sunucusuyla denedik; gerçek e-posta gönderilmedi.
+   Son iki parça da bitti: "Satın Alma → Kayıtlar" ekranında onaylanan teklifler, satın alma taslakları, talepler, fiyat
+   listesi ve gönderilen yanıtlar görünüyor (Excel'e aktarılabiliyor); isteyen dış sistemlere (n8n, ERP) imzalı bildirim gidiyor.
    **Senin kararın:** ajanın yanıt yazarken şirket politikalarına (yüklenen belgelere) bakıp kaynak göstermesi (RAG) —
    kapanıştan önce mi yapalım, sonraya mı bırakalım?
 1. **Yapıldı:** ayar dosyasındaki kutun panele taşındı; artık "Posta kutuları"nda yanındaki Etkin/Kapalı anahtarıyla

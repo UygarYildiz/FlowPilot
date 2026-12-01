@@ -38,6 +38,7 @@ from flowpilot.core.outbound import (
     SmtpConfig,
     build_email_message,
     mailbox_source_tag,
+    normalize_reply_subject,
     process_outbound_queue,
 )
 from flowpilot.core.storage import MemoryStorage
@@ -466,3 +467,22 @@ def test_mailbox_smtp_host_change_requires_password_and_test_smtp(
         assert r_ok.status_code == 200
         assert r_ok.json() == {"ok": True, "recipient": "qa@atlas.example", "error": None}
         assert sent == [["qa@atlas.example"]]
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("PO-2026-0902 durumu", "Re: PO-2026-0902 durumu"),
+        ("Re: PO-2026-0902", "Re: PO-2026-0902"),
+        ("RE: PO-2026-0902", "RE: PO-2026-0902"),
+        ("Ynt: PO-2026-0902", "Ynt: PO-2026-0902"),
+        ("YNT: PO-2026-0902", "YNT: PO-2026-0902"),
+        ("ynt : PO-2026-0902", "ynt : PO-2026-0902"),
+        ("Cvp: PO-2026-0902", "Cvp: PO-2026-0902"),
+        ("AW: PO-2026-0902", "AW: PO-2026-0902"),
+    ],
+)
+def test_normalize_reply_subject_respects_turkish_and_outlook_prefixes(
+    raw: str, expected: str
+) -> None:
+    assert normalize_reply_subject(raw) == expected

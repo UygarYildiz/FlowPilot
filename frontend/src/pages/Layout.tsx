@@ -4,6 +4,7 @@ import {
   Building2,
   CheckCircle2,
   ClipboardList,
+  Database,
   Inbox as InboxIcon,
   LogOut,
   Mail,
@@ -15,7 +16,13 @@ import DemoResetControl from '../components/DemoResetControl'
 import { Alert } from '../components/ui'
 import { api, ApiError, type DemoResetResult } from '../lib/api'
 import { keys, useAuthConfig, useCompanyProfile, useCounts, useMe } from '../lib/hooks'
-import { demoResetSuccessText, deptDotColor, MAILBOX_TEXT, NAV_TEXT } from '../lib/text'
+import {
+  demoResetSuccessText,
+  deptDotColor,
+  MAILBOX_TEXT,
+  NAV_TEXT,
+  PROCUREMENT_RECORDS_TEXT,
+} from '../lib/text'
 import Landing from './Landing'
 
 function NavItem({
@@ -154,13 +161,23 @@ export default function Layout() {
             {NAV_TEXT.departmentsGroup}
           </p>
           {counts.data?.departments.map((d) => (
-            <NavItem
-              key={d.key}
-              to={`/departman/${d.key}`}
-              label={d.name}
-              count={d.open_count}
-              dotColor={deptDotColor(d.key, d.color)}
-            />
+            <div key={d.key} className="flex flex-col gap-0.5">
+              <NavItem
+                to={`/departman/${d.key}`}
+                label={d.name}
+                count={d.open_count}
+                dotColor={deptDotColor(d.key, d.color)}
+              />
+              {d.key === 'procurement' && (
+                <div className="pl-4">
+                  <NavItem
+                    to="/departman/procurement/kayitlar"
+                    label={PROCUREMENT_RECORDS_TEXT.navLabel}
+                    icon={<Database className="size-3.5" strokeWidth={1.75} />}
+                  />
+                </div>
+              )}
+            </div>
           ))}
         </nav>
 

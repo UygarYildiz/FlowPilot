@@ -75,3 +75,12 @@ def with_agent(llm_factory: Callable[[], LLMClient]) -> Department:
         proposal_types=PROPOSAL_TYPES,
         tools=TOOLS,
     )
+
+
+def build_router(deps: object) -> object:
+    """Satın Alma salt-okunur kayıt API yönlendiricisini kurar."""
+    from flowpilot.core.registry import PluginApiDeps
+    from flowpilot.departments.procurement.api import build_router as _build
+
+    assert isinstance(deps, PluginApiDeps)
+    return _build(deps)

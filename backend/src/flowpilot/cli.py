@@ -159,6 +159,7 @@ def _worker(args: argparse.Namespace, settings: Settings, parser: argparse.Argum
     import logging
 
     from flowpilot.core.outbound import process_outbound_queue
+    from flowpilot.core.webhooks import process_webhook_queue, validate_webhook_settings
     from flowpilot.worker import EnvMailboxConfig, load_mailbox_specs, run_multi_worker
 
     if settings.demo_mode:
@@ -167,6 +168,7 @@ def _worker(args: argparse.Namespace, settings: Settings, parser: argparse.Argum
         return 1
     try:
         settings.validate_outbound_config()
+        validate_webhook_settings(settings)
     except ValueError as exc:
         print(f"! {exc}")
         return 1
@@ -213,6 +215,7 @@ def _worker(args: argparse.Namespace, settings: Settings, parser: argparse.Argum
             refresh_registry=lambda: get_registry_from_scope(session_scope),
             build_classifier=lambda reg: build_classifier(settings, reg),
             process_outbound=lambda: process_outbound_queue(session_scope, settings=settings),
+            process_webhooks=lambda: process_webhook_queue(session_scope, settings=settings),
             since_days=args.since_days,
             idle_seconds=settings.imap_idle_seconds,
             poll_seconds=settings.imap_poll_seconds,

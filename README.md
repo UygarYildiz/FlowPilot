@@ -181,6 +181,25 @@ All environment variables are documented in [`backend/.env.example`](backend/.en
 | `FLOWPILOT_PUBLIC_SITE` | `false` | Serves the public landing page and pilot application form at `/`. |
 | `FLOWPILOT_REPO_URL` | *(empty)* | GitHub link shown on the landing page (hidden when empty). |
 | `FLOWPILOT_DATA_CONTROLLER_NAME` / `FLOWPILOT_CONTACT_EMAIL` | *(empty)* | Populates the `/kvkk` privacy notice template. |
+| `FLOWPILOT_WEBHOOK_URL` / `FLOWPILOT_WEBHOOK_SECRET` | *(empty)* | Signed webhook delivery for `proposal.executed` and `email.routed` (disabled when empty or in demo mode). |
+
+### Webhook Verification
+
+When `FLOWPILOT_WEBHOOK_URL` and `FLOWPILOT_WEBHOOK_SECRET` are configured (and `FLOWPILOT_DEMO_MODE=false`), the worker sends signed JSON notifications (`proposal.executed`, `email.routed`) containing only IDs, type, department, summary, and panel link (never email bodies). Requests include `X-FlowPilot-Timestamp` (Unix seconds) and `X-FlowPilot-Signature: sha256=<HMAC-SHA256>` computed over `"{timestamp}.{raw_body}"`:
+
+```python
+import hashlib, hmac, time
+
+def verify_flowpilot_webhook(raw_body: bytes, timestamp: str, signature: str, secret: str) -> bool:
+    if abs(int(time.time()) - int(timestamp)) > 300:  # reject replays older than 5 min
+        return False
+    expected = "sha256=" + hmac.new(
+        secret.encode("utf-8"),
+        f"{timestamp}.".encode("utf-8") + raw_body,
+        hashlib.sha256,
+    ).hexdigest()
+    return hmac.compare_digest(expected, signature)
+```
 
 ---
 

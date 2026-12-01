@@ -37,7 +37,7 @@ SessionScope = Callable[[], AbstractContextManager[Session]]
 
 _HEADER_FORBIDDEN = ("\r", "\n", "\x00")
 _EMAIL_RE = re.compile(r"^[^@\s<>\",;]+@[^@\s<>\",;]+\.[^@\s<>\",;]+$")
-_RE_PREFIX = re.compile(r"^re\s*:", re.IGNORECASE)
+_RE_PREFIX = re.compile(r"^(?:re|ynt|cvp|aw)\s*:", re.IGNORECASE)
 _BASE_BACKOFF_SECONDS = 30
 _MAX_BACKOFF_SECONDS = 900
 

@@ -45,6 +45,7 @@ from flowpilot.core.registry import (
     Tools,
     join_notes,
 )
+from flowpilot.core.webhooks import enqueue_proposal_executed
 from flowpilot.llm import LLMUnavailableError
 
 SYSTEM_ACTOR = "system"
@@ -508,6 +509,7 @@ def execute(
             entity_id=proposal.email_id,
             data=_proposal_data(proposal, result=result, attempts=proposal.attempts),
         )
+        enqueue_proposal_executed(session, proposal, settings=get_settings())
     refresh_email_status(session, _email(session, proposal))
     return proposal
 

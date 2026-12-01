@@ -591,3 +591,35 @@ export const OUTBOUND_TEXT = {
   confirmTestBody: (to: string, testRecipient: string) =>
     `Test kipi açık: bu yanıt asıl alıcı (${to}) yerine ${testRecipient} adresine e-posta olarak gönderilecek.`,
 } as const
+
+export const PROCUREMENT_RECORDS_TEXT = {
+  navLabel: 'Kayıtlar',
+  pageTitle: 'Satın Alma kayıtları',
+  pageSubtitle: 'Onaylanıp sisteme işlenen teklifler, satın alma taslakları, iç talepler, fiyat listesi ve yanıtlar.',
+  forbidden: 'Bu kayıtları yalnızca yöneticiler ve Satın Alma kullanıcıları görebilir.',
+  searchPlaceholder: 'Tedarikçi, talep no, ürün kodu veya konu ara…',
+  exportCsv: 'CSV indir',
+  loading: 'Kayıtlar yükleniyor…',
+  emptyTitle: 'Kayıt bulunamadı',
+  emptyDesc: 'Onaylanan Satın Alma önerileri burada listelenir.',
+  sourceEmail: 'Kaynak e-posta',
+  openEmail: 'E-postayı aç',
+  approvedBy: 'Onaylayan',
+  showDetail: 'Ayrıntı',
+  hideDetail: 'Gizle',
+  copyText: 'Metni kopyala',
+  copied: 'Kopyalandı',
+  prevPage: 'Önceki',
+  nextPage: 'Sonraki',
+  tabs: {
+    quotes: 'Teklifler',
+    'purchase-drafts': 'Satın alma taslakları',
+    'purchase-requests': 'Talepler',
+    'supplier-prices': 'Fiyat listesi',
+    replies: 'Yanıtlar',
+  },
+  replyKind: {
+    order_status_inquiry: 'Sipariş durumu',
+    supplier_complaint: 'Tedarikçi şikâyeti',
+  } as Record<string, string>,
+} as const

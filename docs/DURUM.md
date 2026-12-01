@@ -118,7 +118,8 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
    DB'ye uygulandı; **A yapıldı, commit**. **B yapıldı (ADR-027):** giden kutusu (`outbound_email`, göç `c5d6e7f8a9b0` dev DB'ye
    uygulandı), işleyici gönderir, kip `off` varsayılan / `test` / `live`, demoda `off`, kutuya SMTP alanları, `expected_version` zorunlu;
    236 + 35 test; yerel SMTP sunucusuyla denendi (gerçek gönderim yok). Kullanıcının işleyicisi eski kodda → yeniden başlatılmalı.
-   Sırada C (Satın Alma kayıt ekranları + "Ynt:" önek düzeltmesi), D (webhook).
+   **C + D yapıldı:** Satın Alma → Kayıtlar (eklenti yönlendiricisi, CSV), imzalı webhook (göç `d6e7f8a9b0c1` dev DB'ye uygulandı),
+   "Ynt:" düzeltmesi; 250 + 37 test. Sırada: README'yi yeni özelliklerle güncelleme, CHANGELOG `v1.0.0`, son denetim, push (onay).
 10. Sonra: README/GIF (kullanıcı: sonra), CHANGELOG `v1.0.0`, yayın (Render: web + worker).
 11. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
 

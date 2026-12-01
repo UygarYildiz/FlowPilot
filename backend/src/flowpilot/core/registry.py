@@ -158,6 +158,21 @@ class CompanyProfile:
 
 
 @dataclass(frozen=True)
+class PluginApiDeps:
+    """Bileşim kökünün departman yönlendiricilerine enjekte ettiği API bağımlılıkları.
+
+    Departman paketleri `flowpilot.api`'yi doğrudan import etmez; bu bağımlılıklar üzerinden
+    oturum ve veritabanı erişimi alır.
+    """
+
+    get_db: Callable[..., Any]
+    get_current_user: Callable[..., Any]
+
+
+RouterFactory = Callable[[PluginApiDeps], Any]
+
+
+@dataclass(frozen=True)
 class DepartmentPlugin:
     """Koddan gelen departman eklentisi: DB'deki aynı `key`'li departmana bağlanır."""
 
@@ -166,6 +181,7 @@ class DepartmentPlugin:
     proposal_types: tuple[ProposalType, ...] = field(default_factory=tuple)
     tools: tuple[Tool, ...] = field(default_factory=tuple)
     locked_intents: frozenset[str] = field(default_factory=frozenset)
+    router_factory: RouterFactory | None = None
 
 
 @dataclass(frozen=True)

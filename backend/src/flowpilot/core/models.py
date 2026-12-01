@@ -101,6 +101,13 @@ class OutboundStatus(enum.StrEnum):
     CANCELLED = "cancelled"
 
 
+class WebhookStatus(enum.StrEnum):
+    QUEUED = "queued"
+    SENDING = "sending"
+    SENT = "sent"
+    FAILED = "failed"
+
+
 class Email(Base):
     __tablename__ = "email"
 
@@ -489,3 +496,26 @@ class OutboundEmail(Base):
         Index("ix_outbound_email_email_id", "email_id"),
         Index("ix_outbound_email_status_next", "status", "next_attempt_at"),
     )
+
+
+class WebhookDelivery(Base):
+    """İmzalı webhook teslimat kuyruğu (ADR-027)."""
+
+    __tablename__ = "webhook_delivery"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    event: Mapped[str] = mapped_column(String(64))
+    entity_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    url: Mapped[str] = mapped_column(Text)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    status: Mapped[WebhookStatus] = mapped_column(
+        _enum(WebhookStatus), default=WebhookStatus.QUEUED
+    )
+    attempts: Mapped[int] = mapped_column(default=0)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    last_status_code: Mapped[int | None] = mapped_column(default=None)
+    last_error: Mapped[str | None] = mapped_column(Text, default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+
+    __table_args__ = (Index("ix_webhook_delivery_status_next", "status", "next_attempt_at"),)

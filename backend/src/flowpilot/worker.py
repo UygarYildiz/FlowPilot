@@ -32,6 +32,7 @@ from flowpilot.core.models import Email, Mailbox, MailboxCursor
 from flowpilot.core.outbound import OutboundReport
 from flowpilot.core.registry import DepartmentRegistry
 from flowpilot.core.storage import AttachmentStorage
+from flowpilot.core.webhooks import WebhookReport
 
 log = logging.getLogger("flowpilot.worker")
 
@@ -369,6 +370,7 @@ def run_multi_worker(
     refresh_registry: Callable[[], DepartmentRegistry] | None = None,
     build_classifier: Callable[[DepartmentRegistry], Classifier] | None = None,
     process_outbound: Callable[[], OutboundReport] | None = None,
+    process_webhooks: Callable[[], WebhookReport] | None = None,
     since_days: int | None = None,
     idle_seconds: float = 300.0,
     poll_seconds: float = 60.0,
@@ -467,6 +469,15 @@ def run_multi_worker(
                                 out_report.requeued,
                                 out_report.failed,
                             )
+                    if process_webhooks is not None:
+                        wh_report = process_webhooks()
+                        if wh_report.did_work:
+                            log.info(
+                                "Webhook: gönderildi %d · yeniden kuyrukta %d · hatalı %d",
+                                wh_report.sent,
+                                wh_report.requeued,
+                                wh_report.failed,
+                            )
                     db_backoff = 5.0
                     if should_stop():
                         break
@@ -562,6 +573,15 @@ def run_multi_worker(
                             out_report.sent,
                             out_report.requeued,
                             out_report.failed,
+                        )
+                if process_webhooks is not None:
+                    wh_report = process_webhooks()
+                    if wh_report.did_work:
+                        log.info(
+                            "Webhook: gönderildi %d · yeniden kuyrukta %d · hatalı %d",
+                            wh_report.sent,
+                            wh_report.requeued,
+                            wh_report.failed,
                         )
                 report = CycleReport(ingested_total, classify, agents, monotonic() - started)
                 _log_cycle(report)

@@ -13,6 +13,8 @@ export const keys = {
   companyProfile: ['companyProfile'] as const,
   departments: ['departments'] as const,
   pilotApplications: ['pilotApplications'] as const,
+  procurementRecords: (tab: string, q: string, offset: number) =>
+    ['procurementRecords', tab, q, offset] as const,
 }
 
 export function useAuthConfig(enabled = true) {

@@ -82,6 +82,13 @@ class Settings(BaseSettings):
     smtp_from_address: str = ""
     smtp_timeout_seconds: float = 20.0
     outbound_max_attempts: int = 5
+    # İmzalı webhook (boşsa kapalı; demo modunda ayardan bağımsız her zaman kapalıdır).
+    webhook_url: str = ""
+    webhook_secret: str = ""
+    webhook_timeout_seconds: float = 10.0
+    webhook_max_attempts: int = 5
+    # Webhook bağlantıları için isteğe bağlı panel kök adresi (ör. https://app.example.com).
+    public_base_url: str = ""
 
     @property
     def effective_outbound_mode(self) -> Literal["off", "test", "live"]:
@@ -89,6 +96,13 @@ class Settings(BaseSettings):
         if self.demo_mode:
             return "off"
         return self.outbound_mode
+
+    @property
+    def effective_webhook_url(self) -> str:
+        """Demo modunda webhook her zaman kapalıdır."""
+        if self.demo_mode:
+            return ""
+        return self.webhook_url.strip()
 
     def validate_outbound_config(self) -> None:
         if self.effective_outbound_mode == "test":
@@ -98,6 +112,15 @@ class Settings(BaseSettings):
                     "FLOWPILOT_OUTBOUND_MODE=test iken geçerli bir "
                     "FLOWPILOT_OUTBOUND_TEST_RECIPIENT tanımlanmalıdır."
                 )
+
+    def validate_webhook_config(self) -> None:
+        url = self.effective_webhook_url
+        if not url:
+            return
+        if not self.webhook_secret.strip():
+            raise ValueError(
+                "FLOWPILOT_WEBHOOK_URL ayarlıyken FLOWPILOT_WEBHOOK_SECRET boş olamaz."
+            )
 
 
 @lru_cache
