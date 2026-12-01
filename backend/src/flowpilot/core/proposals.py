@@ -22,6 +22,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from flowpilot.config import get_settings
 from flowpilot.core import audit
 from flowpilot.core.models import (
     AgentRun,
@@ -416,6 +417,17 @@ def approve(
     proposal = _lock(session, proposal)
     if proposal.status is not ProposalStatus.PENDING:
         raise ProposalError("Bu öneri artık onay beklemiyor.")
+    department = registry.get(proposal.department, include_archived=True)
+    ptype = department.proposal_type(proposal.type) if department else None
+    if (
+        ptype is not None
+        and ptype.external_effect
+        and get_settings().effective_outbound_mode != "off"
+        and expected_version is None
+    ):
+        raise ProposalError(
+            "Dışarıya etki eden önerilerde sürüm doğrulaması (expected_version) zorunludur."
+        )
     if expected_version is not None and proposal.version != expected_version:
         raise ProposalConflictError("Öneri siz incelerken değişti; güncel hâlini gözden geçirin.")
     _decide(session, proposal, ProposalStatus.APPROVED, _user_actor(user), None)

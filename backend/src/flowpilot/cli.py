@@ -158,11 +158,17 @@ def _require_imap(settings: Settings, parser: argparse.ArgumentParser) -> None:
 def _worker(args: argparse.Namespace, settings: Settings, parser: argparse.ArgumentParser) -> int:
     import logging
 
+    from flowpilot.core.outbound import process_outbound_queue
     from flowpilot.worker import EnvMailboxConfig, load_mailbox_specs, run_multi_worker
 
     if settings.demo_mode:
         # ADR-022: demo verisi sıfırlanırken gerçek posta işlemek yarış ve veri karışması demek.
         print("! Demo modunda (FLOWPILOT_DEMO_MODE=true) işleyici çalıştırılmaz.")
+        return 1
+    try:
+        settings.validate_outbound_config()
+    except ValueError as exc:
+        print(f"! {exc}")
         return 1
     logging.basicConfig(
         stream=sys.stdout,  # main() stdout'u UTF-8 yapar; stderr Windows'ta Türkçeyi bozar
@@ -206,6 +212,7 @@ def _worker(args: argparse.Namespace, settings: Settings, parser: argparse.Argum
             registry=registry,
             refresh_registry=lambda: get_registry_from_scope(session_scope),
             build_classifier=lambda reg: build_classifier(settings, reg),
+            process_outbound=lambda: process_outbound_queue(session_scope, settings=settings),
             since_days=args.since_days,
             idle_seconds=settings.imap_idle_seconds,
             poll_seconds=settings.imap_poll_seconds,

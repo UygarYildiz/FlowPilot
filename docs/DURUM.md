@@ -115,7 +115,10 @@ Kullanıcı kararı: yayın sonraya; önce sistem gerçek posta kutusuyla kendil
 9. **Sürüyor: onay gerçekten işlevsel (A–D, ADR-027 yazılacak).** A düzenlenebilir öneriler: Neon yazdı (`PATCH /api/proposals/{id}`,
    `original_payload`/`edited_by`/`edited_at` göç `b4c5d6e7f8a9`, `summarize`/`on_edit` kancaları, 5 düzenleyici; 227 + 33 test).
    Denetim 🔧: onay sürüm kontrolsüzdü → `Proposal.version` + `expected_version` + 409 (onay ve düzenleme); 229 + 34 test; göç dev
-   DB'ye uygulandı; **A yapıldı, commit**. Sırada B (SMTP gönderim; e-posta gönderen onayda `expected_version` zorunlu olacak).
+   DB'ye uygulandı; **A yapıldı, commit**. **B yapıldı (ADR-027):** giden kutusu (`outbound_email`, göç `c5d6e7f8a9b0` dev DB'ye
+   uygulandı), işleyici gönderir, kip `off` varsayılan / `test` / `live`, demoda `off`, kutuya SMTP alanları, `expected_version` zorunlu;
+   236 + 35 test; yerel SMTP sunucusuyla denendi (gerçek gönderim yok). Kullanıcının işleyicisi eski kodda → yeniden başlatılmalı.
+   Sırada C (Satın Alma kayıt ekranları + "Ynt:" önek düzeltmesi), D (webhook).
 10. Sonra: README/GIF (kullanıcı: sonra), CHANGELOG `v1.0.0`, yayın (Render: web + worker).
 11. (İleride) Ajan sürümü değişince tamamlanmış `agent_run`'ları yeniden çalıştırma yolu yok. `decision-v2` denemesi.
 

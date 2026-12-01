@@ -30,6 +30,7 @@ import {
 type ProposalAction =
   | { kind: 'approve'; id: string; expectedVersion?: number }
   | { kind: 'retry'; id: string }
+  | { kind: 'retry_outbound'; id: string }
   | { kind: 'reject'; id: string; reason: string }
 
 const PARSE_LABEL = {
@@ -159,6 +160,7 @@ export default function EmailPage() {
     mutationFn: (action: ProposalAction) => {
       if (action.kind === 'reject') return api.reject(action.id, action.reason)
       if (action.kind === 'approve') return api.approve(action.id, action.expectedVersion)
+      if (action.kind === 'retry_outbound') return api.retryOutbound(action.id)
       return api.retry(action.id)
     },
     onSuccess: (detail) => {
@@ -320,6 +322,9 @@ export default function EmailPage() {
               decide.mutate({ kind: 'reject', id: proposalId, reason })
             }
             onRetry={(proposalId) => decide.mutate({ kind: 'retry', id: proposalId })}
+            onRetryOutbound={(outboundId) =>
+              decide.mutate({ kind: 'retry_outbound', id: outboundId })
+            }
           />
 
           {data.status !== 'done' && counts.data && counts.data.departments.length > 0 && (

@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from flowpilot.core.models import (
     AgentRunStatus,
     EmailStatus,
+    OutboundStatus,
     ParseStatus,
     PilotApplicationStatus,
     Priority,
@@ -23,6 +24,8 @@ class UserOut(BaseModel):
     role: UserRole
     departments: list[str]
     demo_mode: bool = False  # panel "demo verisini sıfırla"yı yalnızca bu açıkken gösterir
+    outbound_mode: Literal["off", "test", "live"] = "off"
+    outbound_test_recipient: str = ""
 
 
 class AuthConfigOut(BaseModel):
@@ -127,6 +130,20 @@ class EventOut(BaseModel):
     data: dict[str, Any]
 
 
+class OutboundEmailOut(BaseModel):
+    id: UUID
+    status: OutboundStatus
+    mode: str
+    to_addrs: list[str]
+    actual_recipients: list[str]
+    subject: str
+    body: str
+    attempts: int
+    last_error: str | None = None
+    created_at: datetime
+    sent_at: datetime | None = None
+
+
 class ProposalOut(BaseModel):
     id: UUID
     department: str
@@ -149,6 +166,7 @@ class ProposalOut(BaseModel):
     result: dict[str, Any] | None
     error: str | None
     current: bool
+    outbound: OutboundEmailOut | None = None
 
 
 class ProposalEditIn(BaseModel):
@@ -234,6 +252,9 @@ class MailboxPresetOut(BaseModel):
     folder: str
     help_url: str | None = None
     note: str
+    smtp_host: str = ""
+    smtp_port: int = 465
+    smtp_security: Literal["ssl", "starttls"] = "ssl"
 
 
 class MailboxOut(BaseModel):
@@ -244,6 +265,10 @@ class MailboxOut(BaseModel):
     port: int
     username: str
     folder: str
+    smtp_host: str | None = None
+    smtp_port: int | None = None
+    smtp_security: str = "ssl"
+    from_address: str | None = None
     enabled: bool
     has_password: bool
     in_env: bool = False
@@ -265,6 +290,10 @@ class MailboxCreateIn(BaseModel):
     username: str = Field(min_length=1, max_length=320)
     password: str = Field(min_length=1)
     folder: str = Field(default="INBOX", max_length=255)
+    smtp_host: str | None = Field(default=None, max_length=255)
+    smtp_port: int | None = Field(default=None, ge=1, le=65535)
+    smtp_security: Literal["ssl", "starttls", "none"] = "ssl"
+    from_address: str | None = Field(default=None, max_length=320)
     enabled: bool = True
 
 
@@ -275,6 +304,10 @@ class MailboxUpdateIn(BaseModel):
     username: str | None = Field(default=None, max_length=320)
     password: str | None = None
     folder: str | None = Field(default=None, max_length=255)
+    smtp_host: str | None = Field(default=None, max_length=255)
+    smtp_port: int | None = Field(default=None, ge=1, le=65535)
+    smtp_security: Literal["ssl", "starttls", "none"] | None = None
+    from_address: str | None = Field(default=None, max_length=320)
     enabled: bool | None = None
 
 
@@ -291,6 +324,22 @@ class MailboxTestOut(BaseModel):
     ok: bool
     message_count: int | None = None
     folders: list[str] | None = None
+    error: str | None = None
+
+
+class MailboxSmtpTestIn(BaseModel):
+    id: UUID | None = None
+    smtp_host: str = Field(min_length=1, max_length=255)
+    smtp_port: int = Field(default=465, ge=1, le=65535)
+    smtp_security: Literal["ssl", "starttls", "none"] = "ssl"
+    username: str = Field(min_length=1, max_length=320)
+    password: str = ""
+    from_address: str | None = Field(default=None, max_length=320)
+
+
+class MailboxSmtpTestOut(BaseModel):
+    ok: bool
+    recipient: str | None = None
     error: str | None = None
 
 

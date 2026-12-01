@@ -382,3 +382,74 @@ test('eski sürümle onay 409 döndüğünde mesajı gösterir ve güncel öneri
   expect(await screen.findByText('Başka kullanıcının güncellediği metin.')).toBeDefined()
 })
 
+test('test kipinde yanıt taslağı onayında onay penceresi alıcıyı gösterir ve onaylar', async () => {
+  const testUser = {
+    ...ADMIN,
+    outbound_mode: 'test' as const,
+    outbound_test_recipient: 'qa@atlas-endustri.example',
+  }
+  const prop = baseProposal('reply_draft', 'Yanıt taslağı', {
+    kind: 'order_status_inquiry',
+    to: 'satis@tedarikci.example',
+    subject: 'Ynt: PO-1',
+    body: 'Siparişiniz hazır.',
+    summary: 'Özet',
+    priority: 'normal',
+    priority_reason: 'Rutin',
+    references: [],
+    records: [],
+    issues: [],
+  })
+  const queuedProp: Proposal = {
+    ...prop,
+    status: 'executed',
+    outbound: {
+      id: 'out-1',
+      status: 'sent',
+      mode: 'test',
+      to_addrs: ['satis@tedarikci.example'],
+      actual_recipients: ['qa@atlas-endustri.example'],
+      subject: 'Re: Ynt: PO-1',
+      body: 'Siparişiniz hazır.',
+      attempts: 1,
+      last_error: null,
+      created_at: '2026-12-01T15:00:00Z',
+      sent_at: '2026-12-01T15:01:00Z',
+    },
+  }
+  let approved = false
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const path = input.split('?')[0]
+      if (path === '/api/auth/me') return new Response(JSON.stringify(testUser), { status: 200 })
+      if (path === '/api/counts') return new Response(JSON.stringify(COUNTS), { status: 200 })
+      if (path === '/api/emails/e1') {
+        return new Response(JSON.stringify(makeEmail(approved ? queuedProp : prop)), {
+          status: 200,
+        })
+      }
+      if (path === '/api/proposals/p1/approve' && init?.method === 'POST') {
+        approved = true
+        return new Response(JSON.stringify(makeEmail(queuedProp)), { status: 200 })
+      }
+      return new Response(JSON.stringify({ detail: 'yok' }), { status: 404 })
+    }),
+  )
+
+  renderEmailPage()
+  expect(
+    await screen.findByText(/Test kipi: onaylanan e-postalar.*qa@atlas-endustri\.example/),
+  ).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Onayla ve uygula' }))
+  expect(
+    await screen.findByText(/qa@atlas-endustri\.example adresine e-posta olarak gönderilecek/),
+  ).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Onayla ve gönder' }))
+
+  expect(await screen.findByText('Gönderildi')).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Gönderilen e-postayı göster' }))
+  expect(screen.getByText('Re: Ynt: PO-1')).toBeDefined()
+})
+
+

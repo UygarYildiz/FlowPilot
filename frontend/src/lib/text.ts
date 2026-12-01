@@ -36,11 +36,16 @@ const actionLabel: Record<string, string> = {
   'proposal.rejected': 'Öneri reddedildi',
   'proposal.executed': 'Öneri uygulandı',
   'proposal.failed': 'Öneri uygulanırken hata oldu',
+  'outbound.queued': 'Yanıt giden kutusuna eklendi',
+  'outbound.sent': 'Yanıt e-posta olarak gönderildi',
+  'outbound.failed': 'Yanıt gönderilemedi',
+  'outbound.retried': 'Yanıt yeniden gönderim kuyruğuna alındı',
   'mailbox.created': 'Posta kutusu eklendi',
   'mailbox.imported_env': 'Ayar dosyasındaki posta kutusu panele taşındı',
   'mailbox.updated': 'Posta kutusu güncellendi',
   'mailbox.deleted': 'Posta kutusu silindi',
   'mailbox.tested': 'Posta kutusu bağlantısı sınandı',
+  'mailbox.smtp_tested': 'SMTP gönderimi sınandı',
   'company.updated': 'Şirket profili güncellendi',
   'department.created': 'Departman oluşturuldu',
   'department.updated': 'Departman güncellendi',
@@ -153,6 +158,17 @@ export const MAILBOX_TEXT = {
   deleting: 'Siliniyor…',
   testConnectedNoCount: 'Bağlandı.',
   testConnected: (folder: string, count: number) => `Bağlandı: ${folder}'ta ${count} e-posta`,
+  smtpSectionHeading: 'Giden e-posta (SMTP — isteğe bağlı)',
+  smtpHostLabel: 'SMTP sunucusu',
+  smtpHostPlaceholder: 'smtp.gmail.com',
+  smtpPortLabel: 'SMTP portu',
+  smtpSecurityLabel: 'Güvenlik',
+  fromAddressLabel: 'Gönderen adresi (isteğe bağlı)',
+  fromAddressPlaceholder: 'Boş bırakılırsa kullanıcı adı kullanılır',
+  testSmtpButton: 'Gönderimi sına',
+  testingSmtpButton: 'Gönderiliyor…',
+  testSmtpDisabledHint: 'Gönderim kapalı olduğu için SMTP sınaması devre dışıdır.',
+  smtpTestSent: (recipient: string) => `Deneme e-postası ${recipient} adresine gönderildi.`,
 } as const
 
 export const NAV_TEXT = {
@@ -550,4 +566,28 @@ export const PROPOSAL_EDIT_TEXT = {
   supplierSelectLabel: 'Seçilen tedarikçi',
   headerSection: 'Başlık bilgileri',
   linesSection: 'Satırlar',
+} as const
+
+export const OUTBOUND_TEXT = {
+  modeOffBanner: 'Gönderim kapalı: onay yalnızca taslağı kaydeder, dışarıya e-posta gitmez.',
+  modeTestBanner: (recipient: string) =>
+    `Test kipi: onaylanan e-postalar asıl alıcı yerine ${recipient} adresine gider.`,
+  modeLiveBanner: 'Canlı gönderim açık: onaylanan yanıtlar alıcıya e-posta olarak gönderilir.',
+  statusLabel: {
+    queued: 'Kuyrukta',
+    sending: 'Gönderiliyor',
+    sent: 'Gönderildi',
+    failed: 'Gönderilemedi',
+    cancelled: 'İptal edildi',
+  },
+  savedNotSent: 'Kaydedildi · Gönderim kapalı',
+  retryButton: 'Yeniden dene',
+  showSentEmail: 'Gönderilen e-postayı göster',
+  hideSentEmail: 'Gönderilen e-postayı gizle',
+  confirmTitle: 'Yanıtı onayla ve gönder',
+  confirmOk: 'Onayla ve gönder',
+  confirmCancel: 'Vazgeç',
+  confirmLiveBody: (to: string) => `Bu yanıt ${to} adresine e-posta olarak gönderilecek.`,
+  confirmTestBody: (to: string, testRecipient: string) =>
+    `Test kipi açık: bu yanıt asıl alıcı (${to}) yerine ${testRecipient} adresine e-posta olarak gönderilecek.`,
 } as const

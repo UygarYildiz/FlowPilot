@@ -10,6 +10,8 @@ from typing import Any
 
 from sqlalchemy import select
 
+from flowpilot.config import get_settings
+from flowpilot.core.outbound import enqueue_reply
 from flowpilot.core.registry import ApplyContext, ProposalType
 from flowpilot.departments.procurement import comparison, internal_request, pricing, replies
 from flowpilot.departments.procurement.comparison import PurchaseDraftData
@@ -114,7 +116,7 @@ def apply_supplier_prices(ctx: ApplyContext, data: PriceUpdateData) -> dict[str,
 
 
 def apply_reply_draft(ctx: ApplyContext, data: ReplyDraftData) -> dict[str, Any]:
-    """Yalnızca taslağı kaydeder; e-posta GÖNDERİLMEZ (v1, ADR-016)."""
+    """Taslağı kaydeder; gönderim kipi açıksa giden kutusuna yazar (SMTP burada çağrılmaz)."""
     draft = ReplyDraft(
         kind=data.kind,
         to_addr=data.to,
@@ -126,7 +128,32 @@ def apply_reply_draft(ctx: ApplyContext, data: ReplyDraftData) -> dict[str, Any]
     )
     ctx.session.add(draft)
     ctx.session.flush()
-    return {"reply_draft_id": str(draft.id), "sent": False}
+
+    settings = get_settings()
+    outbound = enqueue_reply(
+        ctx.session,
+        proposal_id=uuid.UUID(ctx.proposal_id),
+        email_id=uuid.UUID(ctx.email_id),
+        to_addr=data.to,
+        subject=data.subject,
+        body=data.body,
+        actor=ctx.actor,
+        settings=settings,
+    )
+    if outbound is None:
+        return {
+            "reply_draft_id": str(draft.id),
+            "sent": False,
+            "outbound_mode": "off",
+            "message": "Kaydedildi, gönderim kapalı.",
+        }
+    return {
+        "reply_draft_id": str(draft.id),
+        "outbound_id": str(outbound.id),
+        "queued": True,
+        "outbound_mode": outbound.mode,
+        "actual_recipients": outbound.actual_recipients,
+    }
 
 
 def _next_request_no(ctx: ApplyContext, year: int) -> str:
@@ -190,9 +217,10 @@ PROPOSAL_TYPES = (
         "Yanıt taslağı",
         ReplyDraftData,
         apply_reply_draft,
-        description="Yanıt taslağını kaydeder. E-posta gönderilmez.",
+        description="Yanıt taslağını kaydeder; gönderim kipi açıksa giden kutusuna ekler.",
         summarize=replies.summary,
         on_edit=replies.revalidate_reply,
+        external_effect=True,
     ),
     ProposalType(
         "create_purchase_request",

@@ -241,7 +241,9 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
    onaylanan teklif/taslak/talepler yeni "Satın Alma" ekranlarında görünecek, isteyen dış sistemlere bildirim gidecek.
    İlk adım bitti: öneriler onaydan önce düzenlenebiliyor ("Düzenle" → değiştir → kaydet; ajanın ilk hâli
    saklanıyor). Denetimde bulduğum yarış durumu da kapandı: öneriyi siz bakarken başkası değiştirdiyse onay reddediliyor ve
-   güncel hâli gösteriliyor. Sırada onaylanan yanıtın gerçekten gönderilmesi.
+   güncel hâli gösteriliyor. Gönderim de hazır: onaylanan yanıt artık gerçekten
+   e-posta olarak gidebiliyor. Varsayılan olarak kapalı; "test" kipinde bütün e-postalar senin belirlediğin adrese gidiyor,
+   "canlı" kipte gerçek alıcıya. Demoda hep kapalı. Sahte bir posta sunucusuyla denedik; gerçek e-posta gönderilmedi.
    **Senin kararın:** ajanın yanıt yazarken şirket politikalarına (yüklenen belgelere) bakıp kaynak göstermesi (RAG) —
    kapanıştan önce mi yapalım, sonraya mı bırakalım?
 1. **Yapıldı:** ayar dosyasındaki kutun panele taşındı; artık "Posta kutuları"nda yanındaki Etkin/Kapalı anahtarıyla

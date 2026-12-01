@@ -7,11 +7,12 @@ import {
   ApiError,
   type Mailbox,
   type MailboxPreset,
+  type MailboxSmtpTestResult,
   type MailboxTestResult,
 } from '../lib/api'
 import { fullTime } from '../lib/format'
 import { keys, useMe } from '../lib/hooks'
-import { MAILBOX_TEXT } from '../lib/text'
+import { MAILBOX_TEXT, OUTBOUND_TEXT } from '../lib/text'
 
 interface FormState {
   presetKey: string
@@ -21,6 +22,10 @@ interface FormState {
   username: string
   password: string
   folder: string
+  smtpHost: string
+  smtpPort: string
+  smtpSecurity: 'ssl' | 'starttls'
+  fromAddress: string
   enabled: boolean
 }
 
@@ -32,6 +37,10 @@ const INITIAL_FORM: FormState = {
   username: '',
   password: '',
   folder: 'INBOX',
+  smtpHost: '',
+  smtpPort: '465',
+  smtpSecurity: 'ssl',
+  fromAddress: '',
   enabled: true,
 }
 
@@ -64,24 +73,37 @@ export default function Mailboxes() {
   const [formError, setFormError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [testResult, setTestResult] = useState<MailboxTestResult | null>(null)
+  const [smtpTestResult, setSmtpTestResult] = useState<MailboxSmtpTestResult | null>(null)
   const [availableFolders, setAvailableFolders] = useState<string[] | null>(null)
   const [customFolderMode, setCustomFolderMode] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Mailbox | null>(null)
+  const outboundMode = me.data?.outbound_mode ?? 'off'
+  const outboundTestRecipient = me.data?.outbound_test_recipient ?? ''
 
   const resetForm = () => {
     setEditing(null)
     setForm(INITIAL_FORM)
     setFormError(null)
     setTestResult(null)
+    setSmtpTestResult(null)
     setAvailableFolders(null)
     setCustomFolderMode(false)
   }
+
+  const smtpChanged =
+    editing !== null &&
+    ((form.smtpHost.trim().toLowerCase() !== '' &&
+      form.smtpHost.trim().toLowerCase() !== (editing.smtp_host ?? '')) ||
+      (form.smtpHost.trim() !== '' &&
+        editing.smtp_port != null &&
+        (Number(form.smtpPort) || 465) !== editing.smtp_port))
 
   const connectionChanged =
     editing !== null &&
     (form.host.trim().toLowerCase() !== editing.host ||
       (Number(form.port) || 993) !== editing.port ||
-      form.username.trim() !== editing.username)
+      form.username.trim() !== editing.username ||
+      smtpChanged)
 
   const passwordMissingOnChange = connectionChanged && !form.password.trim()
   const selectedPreset = presets.data?.find((p) => p.key === form.presetKey)
@@ -94,8 +116,12 @@ export default function Mailboxes() {
       host: preset ? preset.host : prev.host,
       port: preset ? String(preset.port) : prev.port,
       folder: preset ? preset.folder : prev.folder,
+      smtpHost: preset ? (preset.smtp_host ?? '') : prev.smtpHost,
+      smtpPort: preset ? String(preset.smtp_port ?? 465) : prev.smtpPort,
+      smtpSecurity: preset?.smtp_security ?? 'ssl',
     }))
     setTestResult(null)
+    setSmtpTestResult(null)
   }
 
   const startEdit = (mb: Mailbox) => {
@@ -108,11 +134,16 @@ export default function Mailboxes() {
       username: mb.username,
       password: '',
       folder: mb.folder,
+      smtpHost: mb.smtp_host ?? '',
+      smtpPort: String(mb.smtp_port ?? (mb.smtp_security === 'starttls' ? 587 : 465)),
+      smtpSecurity: mb.smtp_security === 'starttls' ? 'starttls' : 'ssl',
+      fromAddress: mb.from_address ?? '',
       enabled: mb.enabled,
     })
     setFormError(null)
     setNotice(null)
     setTestResult(null)
+    setSmtpTestResult(null)
     setAvailableFolders(null)
     setCustomFolderMode(false)
   }
@@ -121,6 +152,9 @@ export default function Mailboxes() {
     mutationFn: async () => {
       const port = Number(form.port) || 993
       const folder = form.folder.trim() || 'INBOX'
+      const smtpHost = form.smtpHost.trim() || null
+      const smtpPort = smtpHost ? Number(form.smtpPort) || (form.smtpSecurity === 'ssl' ? 465 : 587) : null
+      const fromAddress = form.fromAddress.trim() || null
       if (editing && editing.id) {
         return api.updateMailbox(editing.id, {
           name: form.name.trim(),
@@ -129,6 +163,10 @@ export default function Mailboxes() {
           username: form.username.trim(),
           ...(form.password.trim() ? { password: form.password } : {}),
           folder,
+          smtp_host: smtpHost,
+          smtp_port: smtpPort,
+          smtp_security: form.smtpSecurity,
+          from_address: fromAddress,
           enabled: form.enabled,
         })
       }
@@ -139,6 +177,10 @@ export default function Mailboxes() {
         username: form.username.trim(),
         password: form.password,
         folder,
+        smtp_host: smtpHost,
+        smtp_port: smtpPort,
+        smtp_security: form.smtpSecurity,
+        from_address: fromAddress,
         enabled: form.enabled,
       })
     },
@@ -175,6 +217,29 @@ export default function Mailboxes() {
         message_count: null,
         folders: null,
         error: err instanceof Error ? err.message : 'Bağlantı sınanamadı.',
+      })
+    },
+  })
+
+  const testSmtpMutation = useMutation({
+    mutationFn: () =>
+      api.testMailboxSmtp({
+        id: editing?.id ?? undefined,
+        smtp_host: form.smtpHost.trim(),
+        smtp_port: Number(form.smtpPort) || (form.smtpSecurity === 'ssl' ? 465 : 587),
+        smtp_security: form.smtpSecurity,
+        username: form.username.trim(),
+        password: form.password,
+        from_address: form.fromAddress.trim() || null,
+      }),
+    onSuccess: (res) => {
+      setSmtpTestResult(res)
+    },
+    onError: (err) => {
+      setSmtpTestResult({
+        ok: false,
+        recipient: null,
+        error: err instanceof Error ? err.message : 'SMTP gönderimi sınanamadı.',
       })
     },
   })
@@ -264,6 +329,14 @@ export default function Mailboxes() {
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-5xl space-y-6">
       <PageHeader title={MAILBOX_TEXT.pageTitle} subtitle={MAILBOX_TEXT.pageSubtitle} />
+
+      <Alert tone={outboundMode === 'live' ? 'info' : outboundMode === 'test' ? 'info' : 'info'}>
+        {outboundMode === 'test'
+          ? OUTBOUND_TEXT.modeTestBanner(outboundTestRecipient)
+          : outboundMode === 'live'
+            ? OUTBOUND_TEXT.modeLiveBanner
+            : OUTBOUND_TEXT.modeOffBanner}
+      </Alert>
 
       {notice && (
         <Alert tone="success" onClose={() => setNotice(null)}>
@@ -557,6 +630,72 @@ export default function Mailboxes() {
             </div>
           </div>
 
+          <div className="pt-2 border-t border-border space-y-3">
+            <p className="text-[12px] font-semibold text-text">{MAILBOX_TEXT.smtpSectionHeading}</p>
+            <div className="grid gap-3.5 sm:grid-cols-[1fr_6.5rem_8rem]">
+              <div>
+                <label htmlFor="mb-smtp-host" className="block text-[12px] font-medium text-text">
+                  {MAILBOX_TEXT.smtpHostLabel}
+                </label>
+                <input
+                  id="mb-smtp-host"
+                  type="text"
+                  className="field mt-1 w-full"
+                  placeholder={MAILBOX_TEXT.smtpHostPlaceholder}
+                  value={form.smtpHost}
+                  onChange={(e) => setForm((f) => ({ ...f, smtpHost: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label htmlFor="mb-smtp-port" className="block text-[12px] font-medium text-text">
+                  {MAILBOX_TEXT.smtpPortLabel}
+                </label>
+                <input
+                  id="mb-smtp-port"
+                  type="number"
+                  min={1}
+                  max={65535}
+                  className="field mt-1 w-full num"
+                  value={form.smtpPort}
+                  onChange={(e) => setForm((f) => ({ ...f, smtpPort: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label htmlFor="mb-smtp-sec" className="block text-[12px] font-medium text-text">
+                  {MAILBOX_TEXT.smtpSecurityLabel}
+                </label>
+                <select
+                  id="mb-smtp-sec"
+                  className="field mt-1 w-full"
+                  value={form.smtpSecurity}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      smtpSecurity: e.target.value === 'starttls' ? 'starttls' : 'ssl',
+                      smtpPort: e.target.value === 'starttls' ? '587' : '465',
+                    }))
+                  }
+                >
+                  <option value="ssl">SSL</option>
+                  <option value="starttls">STARTTLS</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label htmlFor="mb-from-addr" className="block text-[12px] font-medium text-text">
+                {MAILBOX_TEXT.fromAddressLabel}
+              </label>
+              <input
+                id="mb-from-addr"
+                type="email"
+                className="field mt-1 w-full"
+                placeholder={MAILBOX_TEXT.fromAddressPlaceholder}
+                value={form.fromAddress}
+                onChange={(e) => setForm((f) => ({ ...f, fromAddress: e.target.value }))}
+              />
+            </div>
+          </div>
+
           <label className="flex items-center gap-2 text-[13px] text-text cursor-pointer">
             <input
               type="checkbox"
@@ -584,6 +723,14 @@ export default function Mailboxes() {
             </Alert>
           )}
 
+          {smtpTestResult && (
+            <Alert tone={smtpTestResult.ok ? 'success' : 'danger'}>
+              {smtpTestResult.ok && smtpTestResult.recipient
+                ? MAILBOX_TEXT.smtpTestSent(smtpTestResult.recipient)
+                : smtpTestResult.error}
+            </Alert>
+          )}
+
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
             <Button
               variant="secondary"
@@ -596,6 +743,26 @@ export default function Mailboxes() {
               onClick={handleTest}
             >
               {testMutation.isPending ? MAILBOX_TEXT.testingButton : MAILBOX_TEXT.testButton}
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={
+                outboundMode === 'off' ||
+                testSmtpMutation.isPending ||
+                passwordMissingOnChange ||
+                !form.smtpHost.trim() ||
+                !form.username.trim()
+              }
+              title={outboundMode === 'off' ? MAILBOX_TEXT.testSmtpDisabledHint : undefined}
+              onClick={() => {
+                setFormError(null)
+                setSmtpTestResult(null)
+                testSmtpMutation.mutate()
+              }}
+            >
+              {testSmtpMutation.isPending
+                ? MAILBOX_TEXT.testingSmtpButton
+                : MAILBOX_TEXT.testSmtpButton}
             </Button>
             <Button type="submit" disabled={saveMutation.isPending || passwordMissingOnChange}>
               {saveMutation.isPending ? MAILBOX_TEXT.savingButton : MAILBOX_TEXT.saveButton}

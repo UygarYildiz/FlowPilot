@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -68,6 +69,35 @@ class Settings(BaseSettings):
     # KVKK aydınlatma metni şablonu veri sorumlusu bilgileri; boşsa "[Doldurulmalı]" gösterilir.
     data_controller_name: str = ""
     contact_email: str = ""
+    # Giden e-posta kipi: off (yalnızca kaydet), test (test alıcısına), live (asıl alıcıya).
+    # Demo modunda (demo_mode=true) ayardan bağımsız her zaman "off" çalışır.
+    outbound_mode: Literal["off", "test", "live"] = "off"
+    outbound_test_recipient: str = ""
+    # `.env` posta kutusu için SMTP ayarları (boşsa kullanıcı/şifre IMAP ayarlarından alınır).
+    smtp_host: str = ""
+    smtp_port: int = 465
+    smtp_security: Literal["ssl", "starttls", "none"] = "ssl"
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from_address: str = ""
+    smtp_timeout_seconds: float = 20.0
+    outbound_max_attempts: int = 5
+
+    @property
+    def effective_outbound_mode(self) -> Literal["off", "test", "live"]:
+        """Demo modunda giden e-posta her zaman kapalıdır."""
+        if self.demo_mode:
+            return "off"
+        return self.outbound_mode
+
+    def validate_outbound_config(self) -> None:
+        if self.effective_outbound_mode == "test":
+            recipient = self.outbound_test_recipient.strip()
+            if not recipient or "@" not in recipient or "\r" in recipient or "\n" in recipient:
+                raise ValueError(
+                    "FLOWPILOT_OUTBOUND_MODE=test iken geçerli bir "
+                    "FLOWPILOT_OUTBOUND_TEST_RECIPIENT tanımlanmalıdır."
+                )
 
 
 @lru_cache

@@ -35,6 +35,7 @@ from flowpilot.api.schemas import (
     EventOut,
     IntentOut,
     LoginIn,
+    OutboundEmailOut,
     ProposalApproveIn,
     ProposalEditIn,
     ProposalOut,
@@ -50,12 +51,14 @@ from flowpilot.core.models import (
     Decision,
     Email,
     EmailStatus,
+    OutboundEmail,
     Proposal,
     Route,
     RouteStatus,
     User,
     UserRole,
 )
+from flowpilot.core.outbound import OutboundError, retry_outbound
 from flowpilot.core.proposals import (
     ProposalConflictError,
     ProposalError,
@@ -90,12 +93,16 @@ SNIPPET_CHARS = 140
 
 
 def _user_out(user: User) -> UserOut:
+    settings = get_settings()
+    mode = settings.effective_outbound_mode
     return UserOut(
         email=user.email,
         name=user.name,
         role=user.role,
         departments=user.departments,
-        demo_mode=get_settings().demo_mode,
+        demo_mode=settings.demo_mode,
+        outbound_mode=mode,
+        outbound_test_recipient=settings.outbound_test_recipient.strip() if mode == "test" else "",
     )
 
 
@@ -321,7 +328,28 @@ def list_emails(
     return EmailListOut(items=items, total=total)
 
 
-def _proposal_out(db: Db, proposal: Proposal, registry: DepartmentRegistry) -> ProposalOut:
+def _outbound_out(row: OutboundEmail) -> OutboundEmailOut:
+    return OutboundEmailOut(
+        id=row.id,
+        status=row.status,
+        mode=row.mode,
+        to_addrs=list(row.to_addrs),
+        actual_recipients=list(row.actual_recipients),
+        subject=row.subject,
+        body=row.body,
+        attempts=row.attempts,
+        last_error=row.last_error,
+        created_at=row.created_at,
+        sent_at=row.sent_at,
+    )
+
+
+def _proposal_out(
+    db: Db,
+    proposal: Proposal,
+    registry: DepartmentRegistry,
+    outbound: OutboundEmail | None = None,
+) -> ProposalOut:
     department = registry.get(proposal.department, include_archived=True)
     ptype = department.proposal_type(proposal.type) if department else None
     return ProposalOut(
@@ -346,6 +374,7 @@ def _proposal_out(db: Db, proposal: Proposal, registry: DepartmentRegistry) -> P
         result=proposal.result,
         error=proposal.error,
         current=is_current(db, proposal),
+        outbound=_outbound_out(outbound) if outbound is not None else None,
     )
 
 
@@ -360,6 +389,10 @@ def email_detail(email_id: UUID, user: CurrentUser, db: Db, registry: Registry) 
         .where(Proposal.email_id == email.id)
         .order_by(Proposal.created_at, Proposal.id)
     ).all()
+    outbounds = {
+        o.proposal_id: o
+        for o in db.scalars(select(OutboundEmail).where(OutboundEmail.email_id == email.id)).all()
+    }
     events = db.scalars(
         select(AuditEvent)
         .where(AuditEvent.entity_type == "email", AuditEvent.entity_id == str(email.id))
@@ -404,7 +437,11 @@ def email_detail(email_id: UUID, user: CurrentUser, db: Db, registry: Registry) 
             for r in runs
             if user.can_see(r.department)
         ],
-        proposals=[_proposal_out(db, p, registry) for p in proposals if user.can_see(p.department)],
+        proposals=[
+            _proposal_out(db, p, registry, outbounds.get(p.id))
+            for p in proposals
+            if user.can_see(p.department)
+        ],
         events=[EventOut(at=e.at, actor=e.actor, action=e.action, data=e.data) for e in events],
     )
 
@@ -568,6 +605,23 @@ def retry_proposal(proposal_id: UUID, user: CurrentUser, db: Db, registry: Regis
     except ProposalError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     return _after(db, proposal.email_id, user, registry)
+
+
+@router.post("/outbound/{outbound_id}/retry")
+def retry_outbound_email(
+    outbound_id: UUID, user: CurrentUser, db: Db, registry: Registry
+) -> EmailDetail:
+    outbound = db.get(OutboundEmail, outbound_id)
+    if outbound is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Giden e-posta bulunamadı.")
+    proposal = db.get(Proposal, outbound.proposal_id)
+    if proposal is None or not user.can_see(proposal.department):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Giden e-posta bulunamadı.")
+    try:
+        retry_outbound(db, outbound, user=user)
+    except OutboundError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return _after(db, outbound.email_id, user, registry)
 
 
 # ---------- Denetim kaydı ----------

@@ -93,6 +93,14 @@ class PilotApplicationStatus(enum.StrEnum):
     CLOSED = "closed"
 
 
+class OutboundStatus(enum.StrEnum):
+    QUEUED = "queued"
+    SENDING = "sending"
+    SENT = "sent"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
 class Email(Base):
     __tablename__ = "email"
 
@@ -332,6 +340,10 @@ class Mailbox(Base):
     username: Mapped[str] = mapped_column(String(320))
     password_encrypted: Mapped[str] = mapped_column(Text)
     folder: Mapped[str] = mapped_column(String(255), default="INBOX")
+    smtp_host: Mapped[str | None] = mapped_column(String(255), default=None)
+    smtp_port: Mapped[int | None] = mapped_column(default=None)
+    smtp_security: Mapped[str] = mapped_column(String(16), default="ssl", server_default="ssl")
+    from_address: Mapped[str | None] = mapped_column(String(320), default=None)
     enabled: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(
@@ -439,4 +451,41 @@ class PilotApplication(Base):
     __table_args__ = (
         Index("ix_pilot_application_work_email_created_at", "work_email", "created_at"),
         Index("ix_pilot_application_created_at", "created_at"),
+    )
+
+
+class OutboundEmail(Base):
+    """Onaylanan yanıt taslağının giden e-posta kuyruğu kaydı (ADR-027)."""
+
+    __tablename__ = "outbound_email"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    proposal_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("proposal.id", ondelete="CASCADE"), unique=True
+    )
+    email_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("email.id", ondelete="CASCADE"))
+    mailbox_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("mailbox.id", ondelete="SET NULL"), default=None
+    )
+    to_addrs: Mapped[list[str]] = mapped_column(ARRAY(String(320)), default=list)
+    cc_addrs: Mapped[list[str]] = mapped_column(ARRAY(String(320)), default=list)
+    subject: Mapped[str] = mapped_column(Text)
+    body: Mapped[str] = mapped_column(Text)
+    message_id: Mapped[str] = mapped_column(String(998), unique=True)
+    in_reply_to: Mapped[str | None] = mapped_column(String(998), default=None)
+    references: Mapped[str | None] = mapped_column(Text, default=None)
+    status: Mapped[OutboundStatus] = mapped_column(
+        _enum(OutboundStatus), default=OutboundStatus.QUEUED
+    )
+    mode: Mapped[str] = mapped_column(String(16))
+    actual_recipients: Mapped[list[str]] = mapped_column(ARRAY(String(320)), default=list)
+    attempts: Mapped[int] = mapped_column(default=0)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    last_error: Mapped[str | None] = mapped_column(Text, default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+
+    __table_args__ = (
+        Index("ix_outbound_email_email_id", "email_id"),
+        Index("ix_outbound_email_status_next", "status", "next_attempt_at"),
     )

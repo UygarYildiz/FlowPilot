@@ -125,6 +125,7 @@ class ProposalType:
     description: str = ""
     summarize: SummarizeFn | None = None
     on_edit: OnEditFn | None = None
+    external_effect: bool = False
 
 
 _LEGAL_SUFFIX_RE = re.compile(

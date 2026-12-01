@@ -11,6 +11,7 @@ SESSION_MAX_AGE = 12 * 60 * 60  # 12 saat
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    settings.validate_outbound_config()
     warn_if_default_encryption_key(env=settings.env, encryption_key=settings.encryption_key)
     app = FastAPI(title="FlowPilot")
     # İmzalı çerezde yalnızca kullanıcı kimliği tutulur.

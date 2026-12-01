@@ -10,12 +10,17 @@ export type EmailStatus =
   | 'awaiting_approval'
   | 'done'
 
+export type OutboundMode = 'off' | 'test' | 'live'
+export type OutboundStatus = 'queued' | 'sending' | 'sent' | 'failed' | 'cancelled'
+
 export interface User {
   email: string
   name: string
   role: 'admin' | 'department_user'
   departments: string[]
   demo_mode?: boolean
+  outbound_mode?: OutboundMode
+  outbound_test_recipient?: string
 }
 
 export interface DemoResetResult {
@@ -150,6 +155,20 @@ export function canEditProposal(type: string): boolean {
   return EDITABLE_PROPOSAL_TYPES.has(type)
 }
 
+export interface OutboundEmail {
+  id: string
+  status: OutboundStatus
+  mode: string
+  to_addrs: string[]
+  actual_recipients: string[]
+  subject: string
+  body: string
+  attempts: number
+  last_error: string | null
+  created_at: string
+  sent_at: string | null
+}
+
 export interface Proposal {
   id: string
   department: string
@@ -173,6 +192,7 @@ export interface Proposal {
   error: string | null
   /** Öneri e-postanın geçerli yönlendirmesine mi ait? Düzeltilmişse eskidir. */
   current: boolean
+  outbound?: OutboundEmail | null
 }
 
 export interface AgentRun {
@@ -205,6 +225,9 @@ export interface MailboxPreset {
   folder: string
   help_url: string | null
   note: string
+  smtp_host?: string
+  smtp_port?: number
+  smtp_security?: 'ssl' | 'starttls'
 }
 
 export interface Mailbox {
@@ -215,6 +238,10 @@ export interface Mailbox {
   port: number
   username: string
   folder: string
+  smtp_host?: string | null
+  smtp_port?: number | null
+  smtp_security?: string
+  from_address?: string | null
   enabled: boolean
   has_password: boolean
   in_env?: boolean
@@ -232,6 +259,10 @@ export interface MailboxCreateInput {
   username: string
   password: string
   folder: string
+  smtp_host?: string | null
+  smtp_port?: number | null
+  smtp_security?: 'ssl' | 'starttls' | 'none'
+  from_address?: string | null
   enabled: boolean
 }
 
@@ -242,6 +273,10 @@ export interface MailboxUpdateInput {
   username?: string
   password?: string
   folder?: string
+  smtp_host?: string | null
+  smtp_port?: number | null
+  smtp_security?: 'ssl' | 'starttls' | 'none'
+  from_address?: string | null
   enabled?: boolean
 }
 
@@ -258,6 +293,22 @@ export interface MailboxTestResult {
   ok: boolean
   message_count: number | null
   folders: string[] | null
+  error: string | null
+}
+
+export interface MailboxSmtpTestInput {
+  id?: string
+  smtp_host: string
+  smtp_port: number
+  smtp_security: 'ssl' | 'starttls' | 'none'
+  username: string
+  password: string
+  from_address?: string | null
+}
+
+export interface MailboxSmtpTestResult {
+  ok: boolean
+  recipient: string | null
   error: string | null
 }
 
@@ -441,6 +492,7 @@ export const api = {
   reject: (proposalId: string, reason: string) =>
     post<EmailDetail>(`/api/proposals/${proposalId}/reject`, { reason }),
   retry: (proposalId: string) => post<EmailDetail>(`/api/proposals/${proposalId}/retry`, {}),
+  retryOutbound: (outboundId: string) => post<EmailDetail>(`/api/outbound/${outboundId}/retry`, {}),
   audit: (q: string, offset: number) => {
     const params = new URLSearchParams({ limit: '50', offset: String(offset) })
     if (q) params.set('q', q)
@@ -455,6 +507,8 @@ export const api = {
   updateMailbox: (id: string, body: MailboxUpdateInput) => patch<Mailbox>(`/api/mailboxes/${id}`, body),
   deleteMailbox: (id: string) => request<void>(`/api/mailboxes/${id}`, { method: 'DELETE' }),
   testMailbox: (body: MailboxTestInput) => post<MailboxTestResult>('/api/mailboxes/test', body),
+  testMailboxSmtp: (body: MailboxSmtpTestInput) =>
+    post<MailboxSmtpTestResult>('/api/mailboxes/test-smtp', body),
   companyProfile: () => request<CompanyProfile>('/api/settings/company'),
   updateCompanyProfile: (body: CompanyProfileUpdateInput) =>
     patch<CompanyProfile>('/api/settings/company', body),

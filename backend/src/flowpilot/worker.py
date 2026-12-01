@@ -29,6 +29,7 @@ from flowpilot.core.ingestion.runner import RunReport
 from flowpilot.core.ingestion.service import ingest
 from flowpilot.core.ingestion.sources.imap import ImapError, ImapMailbox, cursor_key
 from flowpilot.core.models import Email, Mailbox, MailboxCursor
+from flowpilot.core.outbound import OutboundReport
 from flowpilot.core.registry import DepartmentRegistry
 from flowpilot.core.storage import AttachmentStorage
 
@@ -367,6 +368,7 @@ def run_multi_worker(
     registry: DepartmentRegistry,
     refresh_registry: Callable[[], DepartmentRegistry] | None = None,
     build_classifier: Callable[[DepartmentRegistry], Classifier] | None = None,
+    process_outbound: Callable[[], OutboundReport] | None = None,
     since_days: int | None = None,
     idle_seconds: float = 300.0,
     poll_seconds: float = 60.0,
@@ -456,6 +458,15 @@ def run_multi_worker(
                     next_reload_at = now_mono + reload_seconds
 
                 if not managed:
+                    if process_outbound is not None:
+                        out_report = process_outbound()
+                        if out_report.did_work:
+                            log.info(
+                                "Giden kutusu: gönderildi %d · yeniden kuyrukta %d · hatalı %d",
+                                out_report.sent,
+                                out_report.requeued,
+                                out_report.failed,
+                            )
                     db_backoff = 5.0
                     if should_stop():
                         break
@@ -543,6 +554,15 @@ def run_multi_worker(
                     session_scope, classifier=current_classifier, max_deferrals=max_deferrals
                 )
                 agents = run_pending_agents(session_scope, registry=current_registry)
+                if process_outbound is not None:
+                    out_report = process_outbound()
+                    if out_report.did_work:
+                        log.info(
+                            "Giden kutusu: gönderildi %d · yeniden kuyrukta %d · hatalı %d",
+                            out_report.sent,
+                            out_report.requeued,
+                            out_report.failed,
+                        )
                 report = CycleReport(ingested_total, classify, agents, monotonic() - started)
                 _log_cycle(report)
                 db_backoff = 5.0

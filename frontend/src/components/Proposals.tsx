@@ -4,6 +4,7 @@ import {
   canEditProposal,
   type AgentRun,
   type Counts,
+  type OutboundMode,
   type Proposal,
   type User,
 } from '../lib/api'
@@ -12,12 +13,13 @@ import {
   agentNoProposalText,
   departmentName,
   describeActor,
+  OUTBOUND_TEXT,
   PROPOSAL_EDIT_TEXT,
   proposalStatusLabel,
 } from '../lib/text'
 import ProposalEditor from './ProposalEditor'
 import ProposalPayload from './ProposalPayload'
-import { Alert, Badge, Button } from './ui'
+import { Alert, Badge, Button, ConfirmDialog } from './ui'
 
 const STATUS_TONE: Record<Proposal['status'], 'warning' | 'neutral' | 'success' | 'danger'> = {
   pending: 'warning',
@@ -32,10 +34,13 @@ interface CardProps {
   canDecide: boolean
   pending: boolean
   editPending: boolean
+  outboundMode: OutboundMode
+  outboundTestRecipient: string
   onEdit: (payload: Record<string, unknown>) => Promise<void>
   onApprove: () => void
   onReject: (reason: string) => void
   onRetry: () => void
+  onRetryOutbound: (outboundId: string) => void
 }
 
 function ProposalCard({
@@ -43,13 +48,18 @@ function ProposalCard({
   canDecide,
   pending,
   editPending,
+  outboundMode,
+  outboundTestRecipient,
   onEdit,
   onApprove,
   onReject,
   onRetry,
+  onRetryOutbound,
 }: CardProps) {
   const [rejecting, setRejecting] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [confirmSend, setConfirmSend] = useState(false)
+  const [showSent, setShowSent] = useState(false)
   const [editError, setEditError] = useState<string | null>(null)
   const [conflictNotice, setConflictNotice] = useState<string | null>(null)
   const [showOriginal, setShowOriginal] = useState(false)
@@ -57,6 +67,9 @@ function ProposalCard({
   const decidable = canDecide && proposal.current
   const editable = decidable && proposal.status === 'pending' && canEditProposal(proposal.type)
   const isEdited = Boolean(proposal.edited_at || proposal.original_payload)
+  const isReplyDraft = proposal.type === 'reply_draft'
+  const needsSendConfirm = isReplyDraft && outboundMode !== 'off'
+  const draftTo = typeof proposal.payload.to === 'string' ? proposal.payload.to : ''
 
   const handleSave = async (nextPayload: Record<string, unknown>) => {
     setEditError(null)
@@ -156,9 +169,91 @@ function ProposalCard({
         </Alert>
       )}
 
+      {isReplyDraft && proposal.status === 'pending' && (
+        <p
+          className={`mt-2.5 rounded border px-2.5 py-1.5 text-[12px] ${
+            outboundMode === 'live'
+              ? 'border-accent/30 bg-accent-soft text-accent'
+              : outboundMode === 'test'
+                ? 'border-warning/30 bg-warning-soft text-warning'
+                : 'border-border bg-surface-subtle text-text-muted'
+          }`}
+        >
+          {outboundMode === 'test'
+            ? OUTBOUND_TEXT.modeTestBanner(outboundTestRecipient)
+            : outboundMode === 'live'
+              ? OUTBOUND_TEXT.modeLiveBanner
+              : OUTBOUND_TEXT.modeOffBanner}
+        </p>
+      )}
+
+      {proposal.outbound && (
+        <div className="mt-3 rounded border border-border bg-surface-subtle/60 p-2.5 text-[12px] space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-medium text-text">
+              E-posta gönderimi:{' '}
+              <span
+                className={
+                  proposal.outbound.status === 'sent'
+                    ? 'text-success'
+                    : proposal.outbound.status === 'failed'
+                      ? 'text-danger'
+                      : 'text-text-muted'
+                }
+              >
+                {OUTBOUND_TEXT.statusLabel[proposal.outbound.status]}
+              </span>
+              {proposal.outbound.sent_at && ` · ${fullTime(proposal.outbound.sent_at)}`}
+            </span>
+            {proposal.outbound.mode === 'test' && <Badge tone="warning">Test kipi</Badge>}
+          </div>
+          <p className="text-text-subtle">
+            Alıcı: <span className="text-text">{proposal.outbound.actual_recipients.join(', ')}</span>
+          </p>
+          {proposal.outbound.last_error && (
+            <p className="text-danger">Hata: {proposal.outbound.last_error}</p>
+          )}
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <button
+              type="button"
+              className="text-[12px] font-medium text-accent hover:underline cursor-pointer"
+              onClick={() => setShowSent((v) => !v)}
+            >
+              {showSent ? OUTBOUND_TEXT.hideSentEmail : OUTBOUND_TEXT.showSentEmail}
+            </button>
+            {decidable && proposal.outbound.status === 'failed' && (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={pending}
+                onClick={() => onRetryOutbound(proposal.outbound!.id)}
+              >
+                {OUTBOUND_TEXT.retryButton}
+              </Button>
+            )}
+          </div>
+          {showSent && (
+            <div className="mt-2 rounded border border-border bg-surface p-2.5 space-y-1">
+              <p className="text-text-subtle">
+                Konu: <span className="text-text font-medium">{proposal.outbound.subject}</span>
+              </p>
+              <p className="whitespace-pre-line text-text">{proposal.outbound.body}</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {isReplyDraft && proposal.status === 'executed' && !proposal.outbound && (
+        <p className="mt-2.5 text-[12px] text-text-subtle">{OUTBOUND_TEXT.savedNotSent}</p>
+      )}
+
       {decidable && proposal.status === 'pending' && !rejecting && !editing && (
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" disabled={pending || editPending} onClick={onApprove}>
+          <Button
+            size="sm"
+            disabled={pending || editPending}
+            onClick={() => (needsSendConfirm ? setConfirmSend(true) : onApprove())}
+          >
             Onayla ve uygula
           </Button>
           {editable && (
@@ -218,6 +313,23 @@ function ProposalCard({
           Yeniden dene
         </Button>
       )}
+      <ConfirmDialog
+        open={confirmSend}
+        title={OUTBOUND_TEXT.confirmTitle}
+        description={
+          outboundMode === 'test'
+            ? OUTBOUND_TEXT.confirmTestBody(draftTo, outboundTestRecipient)
+            : OUTBOUND_TEXT.confirmLiveBody(draftTo)
+        }
+        confirmLabel={OUTBOUND_TEXT.confirmOk}
+        cancelLabel={OUTBOUND_TEXT.confirmCancel}
+        pending={pending}
+        onCancel={() => setConfirmSend(false)}
+        onConfirm={() => {
+          setConfirmSend(false)
+          onApprove()
+        }}
+      />
     </li>
   )
 }
@@ -234,6 +346,7 @@ interface Props {
   onApprove: (id: string, expectedVersion?: number) => void
   onReject: (id: string, reason: string) => void
   onRetry: (id: string) => void
+  onRetryOutbound?: (outboundId: string) => void
 }
 
 /** Departman ajanlarının önerileri: insan onaylar ya da gerekçeyle reddeder (ADR-014). */
@@ -249,6 +362,7 @@ export default function Proposals({
   onApprove,
   onReject,
   onRetry,
+  onRetryOutbound,
 }: Props) {
   const failedRuns = runs.filter((r) => r.status === 'failed')
   const succeededRuns = runs.filter((r) => r.status === 'succeeded')
@@ -294,12 +408,15 @@ export default function Proposals({
                       canDecide={canDecide}
                       pending={pending}
                       editPending={editPending}
+                      outboundMode={user.outbound_mode ?? 'off'}
+                      outboundTestRecipient={user.outbound_test_recipient ?? ''}
                       onEdit={(payload) =>
                         onEdit ? onEdit(p.id, payload, p.version) : Promise.resolve()
                       }
                       onApprove={() => onApprove(p.id, p.version)}
                       onReject={(reason) => onReject(p.id, reason)}
                       onRetry={() => onRetry(p.id)}
+                      onRetryOutbound={(outboundId) => onRetryOutbound?.(outboundId)}
                     />
                   ))}
                 </ul>

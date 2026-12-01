@@ -11,6 +11,7 @@ from flowpilot.core.db import get_engine
 from flowpilot.core.ingestion.sources.imap import test_connection
 from flowpilot.core.mailboxes import ImapTesterFn
 from flowpilot.core.models import User, UserRole
+from flowpilot.core.outbound import SmtpSenderFn, send_smtp_message
 from flowpilot.core.registry import DepartmentRegistry
 from flowpilot.core.storage import AttachmentStorage, LocalStorage
 
@@ -80,3 +81,10 @@ def get_imap_tester() -> ImapTesterFn:
 
 
 ImapTester = Annotated[ImapTesterFn, Depends(get_imap_tester)]
+
+
+def get_smtp_sender() -> SmtpSenderFn:
+    return send_smtp_message
+
+
+SmtpSender = Annotated[SmtpSenderFn, Depends(get_smtp_sender)]
