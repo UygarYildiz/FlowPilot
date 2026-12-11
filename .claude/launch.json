@@ -27,6 +27,20 @@
       "port": 8000
     },
     {
+      "name": "app-demo",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["--directory", "backend", "run", "--no-sync", "uvicorn", "flowpilot.main:app", "--port", "8020"],
+      "env": {
+        "FLOWPILOT_PANEL_DIR": "../frontend/dist",
+        "FLOWPILOT_DEMO_MODE": "true",
+        "FLOWPILOT_ENV": "demo",
+        "FLOWPILOT_PUBLIC_SITE": "true",
+        "FLOWPILOT_DATABASE_URL": "postgresql+psycopg://flowpilot:flowpilot@localhost:5433/flowpilot_demo_gif",
+        "FLOWPILOT_STORAGE_DIR": "var/demo-gif-attachments"
+      },
+      "port": 8020
+    },
+    {
       "name": "panel",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "frontend", "run", "dev", "--", "--port", "5173", "--strictPort"],

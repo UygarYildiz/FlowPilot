@@ -3,7 +3,7 @@
 > Bu dosya senin için: teknik ayrıntıya girmeden projenin ne durumda olduğunu anlatır.
 > Her çalışma oturumunun sonunda güncellenir. Teknik ayrıntı isteyen için: [docs/DURUM.md](docs/DURUM.md).
 
-**Son güncelleme:** 1 Aralık 2026
+**Son güncelleme:** 11 Aralık 2026
 
 ---
 
@@ -121,11 +121,17 @@ Tuzaklı belgelerdeki sorunların hepsini kontrol yakaladı ve "şüpheli" diye 
 | M3 | **Panel:** e-postaları, kararları ve gerekçelerini ekranda görme, yanlışı düzeltme, giriş | ✅ Bitti |
 | M4 | Ajan önerilerini onaylama/reddetme ve tüm sistemin "kim ne yaptı" ekranı | ✅ Bitti |
 | M5 | **Satın Alma ajanı:** tekliften ürün/fiyat çıkarma, teklifleri karşılaştırma, sipariş taslağı | ✅ Bitti |
-| M6 | Gerçek posta kutusuyla otomatik çalışma, sonra internette canlı demo | 🟡 Sürüm 1.0.0 hazır; internete koyma kaldı |
+| M6 | Gerçek posta kutusuyla otomatik çalışma, sonra internette canlı demo | 🟡 Sürüm 1.0.0 GitHub'da; internete koyma kaldı (gerekli mi, senin kararın) |
 
 v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departmanlarının ajanları eklenecek.
 
 ## Son oturumlarda ne yaptık?
+
+**11 Aralık — Nerede yayınlansın? + README'ye hareketli tanıtım**
+- Ücretsiz ve sürekli açık bir yer aradık. Oracle'da hesap ve ağ hazır, ama ücretsiz sunucularda şu an yer yok.
+- Senin sorunla birlikte vardığımız sonuç: tanıtım için 7/24 sunucu şart değil. README'nin başına üç kısa hareketli görüntü
+  (GIF) eklendi: iki departmana giden şikâyet, yapay zekânın emin olamayıp insana bıraktığı e-posta, PDF'ten çıkarılan teklifin
+  onaylanıp kayıtlara düşmesi.
 
 **20 Kasım — Kendiliğinden çalışan sistem (M6, 1. parça)**
 - Senin isteğinle yayını sonraya bıraktık: önce sistem gerçek bir ürün gibi kendi başına çalışmalı.
@@ -139,14 +145,11 @@ v1 bitince sırayla Finans (v2), Satış ve Sipariş (v3), Lojistik (v4) departm
 - Kurgusal şirketin dört gerçek e-postasıyla gerçek yapay zekâyı denedik: hepsi doğru öneri üretti,
   yanıt taslakları hiçbir şey uydurmadı. Şikâyet yanıtını tarayıcıda onayladık (gönderilmedi).
 
-**20 Kasım — Satın Alma ajanı, 1. parça (M5)**
-- Ajan teklif eklerini okuyor, sayıları belgeye ve aritmetiğe karşı kontrol ediyor, "teklifi kaydet" ve
-  "satın alma taslağı" öneriyor. 30 belgelik ölçüm setinde iki hedef de tuttu.
-
 (Daha eski çalışmalar: `docs/gunluk/`.)
 
 ## Şu an
-**Sürüm 1.0.0 hazır.** Bilgisayarında kayıtlı; GitHub'a gönderilmesi senin onayını bekliyor. Bu son günlerde sisteme eklenenler:
+**Sürüm 1.0.0 GitHub'da yayında** (herkese açık depo, `v1.0.0` etiketiyle). README'nin başında artık sistemin nasıl
+çalıştığını gösteren üç kısa hareketli görüntü var. Sürüm 1.0.0'da sisteme eklenenler:
 
 - **Gerçek posta kutusu, panelden:** "Yönetim → Posta kutuları"ndan bir ya da birkaç kutu bağlanıyor (Gmail, Yandex, iCloud ya da
   diğer). Şifre şifrelenmiş saklanıyor. Kutuyu Etkin/Kapalı anahtarıyla açıp kapatabiliyorsun; sistem birkaç saniyede uyuyor.
@@ -168,10 +171,11 @@ form sınırının atlatılabilmesi ve temiz bir bilgisayarda kurulumun çökmes
 hiçbir e-posta göndermiyor.
 
 ## Sırada ne var?
-1. **Senin onayın:** kayıtları GitHub'a göndermek ve `v1.0.0` sürüm etiketini koymak (depo herkese açık).
-2. İnternete koymak (Render): canlı demo adresi README'ye ve CV'ye eklenebilir.
-3. İsteğe bağlı: mülakatta sorulabilecek sorular ve cevaplarının hangi karar kaydında olduğunu gösteren hazırlık belgesi.
-4. Sonraki sürüm adayları (v1.1): ajanın şirket politikalarına bakıp kaynak göstermesi (RAG), panelden kullanıcı ekleme,
+1. **Senin kararın — internete koymak gerekli mi?** Tanıtım için GIF'ler var. Tıklanabilir bir demo istersen en kolayı Render'ın
+   ücretsiz katmanı (kimse girmeyince uyur, ilk açılış ~1 dakika). Sürekli açık sistem ancak gerçek bir pilot kullanıcı çıkarsa
+   gerekli. O zaman Google kredin (Şubat'ta bitiyor) ya da Oracle'ın ücretsiz sunucusu (şu an yer yok) kullanılabilir.
+2. İsteğe bağlı: mülakatta sorulabilecek sorular ve cevaplarının hangi karar kaydında olduğunu gösteren hazırlık belgesi.
+3. Sonraki sürüm adayları (v1.1): ajanın şirket politikalarına bakıp kaynak göstermesi (RAG), panelden kullanıcı ekleme,
    kendi bilgisayarında çalışan yapay zekâ seçeneği, Microsoft 365 bağlantısı.
 
 ## Senden beklenenler

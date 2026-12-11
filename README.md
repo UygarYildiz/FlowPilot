@@ -6,6 +6,22 @@
 
 ---
 
+## Demo
+
+*Recorded on the synthetic Atlas Endüstri demo dataset; the panel UI is in Turkish.*
+
+**1. One email, two departments.** A customer reports a short delivery *and* a wrong invoice. The tiered engine (SubQ first, then Gemini) routes it to both Logistics and Finance, each with its own topic, priority, suggested action and a visible rationale.
+
+![Routing an email to Logistics and Finance](docs/images/demo-routing.gif)
+
+**2. When unsure, it asks a human.** An event advertisement matches no department, so instead of guessing it waits in the review queue. An admin closes it as irrelevant; the reason is written to the audit trail.
+
+![Review queue: closing an irrelevant email](docs/images/demo-review.gif)
+
+**3. The agent prepares, a human approves.** The Procurement agent has extracted a supplier quote from the attached PDF (lines, totals, VAT). After approval it is applied once and appears in Procurement records.
+
+![Approving an extracted quote](docs/images/demo-approval.gif)
+
 ## Screenshots
 
 *All screenshots below are captured from the synthetic Atlas Endüstri demo dataset (`backend/seed/atlas/demo_snapshot.json`).*
